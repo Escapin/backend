@@ -1,7 +1,10 @@
 package plugins
 
 import features.auth.AuthService
+import features.auth.RefreshTokenRepository
+import features.auth.RefreshTokenService
 import features.auth.authRoutes
+import features.auth.sessionRoutes
 import features.users.UserRepository
 import features.users.UserService
 import features.users.userRoutes
@@ -10,26 +13,45 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import security.CompromisedPasswordChecker
+import security.JwtService
 import security.PasswordHasher
+import security.TokenHasher
 
 fun Application.configureRouting(database: R2dbcDatabase) {
+    val config = environment.config
     val userRepository = UserRepository(database)
+    val passwordHasher = PasswordHasher()
 
-    val authService = AuthService(userRepository)
+    val jwtService = JwtService(
+        secret = config.property("jwt.secret").getString(),
+        issuer = config.property("jwt.issuer").getString(),
+        audience = config.property("jwt.audience").getString(),
+    )
+    val refreshTokenService = RefreshTokenService(
+        repository = RefreshTokenRepository(database),  // ← adaptez aux vrais noms
+        tokenHasher = TokenHasher(),
+    )
+
+    val authService = AuthService(
+        userRepository = userRepository,
+        passwordHasher = passwordHasher,
+        refreshTokenService = refreshTokenService,
+        jwtService = jwtService,
+    )
     val userService = UserService(
         userRepository = userRepository,
-        passwordHasher = PasswordHasher(),
+        passwordHasher = passwordHasher,
         compromisedPasswordChecker = CompromisedPasswordChecker()
     )
 
     routing {
-        get("/") {
-            call.respondText("Escapin API")
-        }
+        get("/") { call.respondText("Escapin API") }
 
         route("/api/v1") {
             authRoutes(authService)
-            userRoutes(userService)
+            sessionRoutes(authService)   //route vers SessionRoutes
+            userRoutes(userService)      // route vers UserRoute
         }
     }
 }
+

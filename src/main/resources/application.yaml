@@ -10,7 +10,8 @@ ktor:
     password: "mySecretPassword"
 
 jwt:
-  secret: "change-me"
+  secret: "$JWT_SECRET:change-me"
   issuer: "https://escapin.app/"
   audience: "escapin-app"
   realm: "Escapin API"
+  accessTokenMinutes: 15

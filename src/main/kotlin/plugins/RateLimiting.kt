@@ -7,6 +7,7 @@ import kotlin.time.Duration.Companion.minutes
 object RateLimits {
     val REGISTER = RateLimitName("register")
     val PSEUDO_CHECK = RateLimitName("pseudo-check")
+    val LOGIN = RateLimitName("login")
 }
 
 fun Application.configureRateLimiting() {
@@ -21,6 +22,10 @@ fun Application.configureRateLimiting() {
 
         register(RateLimits.PSEUDO_CHECK) {
             rateLimiter(limit = 30, refillPeriod = 1.minutes)
+        }
+
+        register(RateLimits.LOGIN) {
+            rateLimiter(limit = 5, refillPeriod = 1.minutes)
         }
     }
 }
