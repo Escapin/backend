@@ -20,7 +20,7 @@ paths:
     post:
       summary: "Connexion / inscription avec Google"
       description: >
-        Échange un ID token Google contre un JWT Escapin.
+        Échange un ID token Google contre une session Escapin (access token 15 min + refresh token 30 j).
         Compte inconnu : 404 registration_required, puis renvoyer le même idToken avec pseudo et cguAccepted.
       requestBody:
         required: true
@@ -49,7 +49,101 @@ paths:
           description: "Trop de requêtes (rate_limited)"
         "503":
           description: "Clés publiques Google injoignables (google_unavailable) ou base indisponible (database_unavailable)"
+  /auth/github/exchange:
+    post:
+      summary: "Échange le code reçu après la connexion GitHub"
+      description: >
+        Après GET /auth/github, le serveur redirige vers escapin://auth?code=… (code à usage unique, 60 s).
+        L'app envoie ce code ici pour obtenir ses jetons : ils ne passent jamais dans une URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                deviceName:
+                  type: string
+      responses:
+        "200":
+          description: "Connecté"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "401":
+          description: "Code invalide, expiré ou déjà utilisé (invalid_login_code)"
+        "429":
+          description: "Trop de requêtes (rate_limited)"
+  /sessions/refresh:
+    post:
+      summary: "Renouvelle les jetons"
+      description: >
+        À appeler quand une route protégée répond 401 invalid_access_token.
+        Le refresh token est à usage unique : remplacer les deux jetons stockés par ceux de la réponse.
+        Réutiliser un ancien refresh token révoque toute la session (vol probable).
+        Ne jamais lancer deux refresh en parallèle.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        "200":
+          description: "Nouveaux jetons"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "401":
+          description: "Refresh token invalide, expiré ou révoqué : reconnexion nécessaire (invalid_refresh_token)"
+        "429":
+          description: "Trop de requêtes (rate_limited)"
+  /sessions/current:
+    delete:
+      summary: "Logout de cet appareil"
+      description: "Révoque la session : l'access token et le refresh token sont refusés immédiatement."
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: "Déconnecté"
+        "401":
+          description: "Access token absent, invalide ou expiré (invalid_access_token)"
+  /sessions:
+    delete:
+      summary: "Logout de tous les appareils"
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: "Toutes les sessions sont révoquées"
+        "401":
+          description: "Access token absent, invalide ou expiré (invalid_access_token)"
+  /me:
+    get:
+      summary: "Profil de l'utilisateur connecté"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Profil"
+        "401":
+          description: "Access token absent, invalide ou expiré, ou session révoquée (invalid_access_token) : tenter /sessions/refresh"
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
     GoogleAuthRequest:
       type: object
@@ -63,11 +157,32 @@ components:
         cguAccepted:
           type: boolean
           description: "Seulement à l'inscription, doit valoir true"
+        deviceName:
+          type: string
+          description: "Nom de l'appareil, affiché dans la liste des sessions"
+    TokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: "JWT à envoyer dans Authorization: Bearer"
+        refreshToken:
+          type: string
+          description: "À stocker chiffré (EncryptedSharedPreferences / Keystore)"
+        expiresIn:
+          type: integer
+          format: int64
+          description: "Durée de vie de l'access token, en secondes"
     AuthResponse:
       type: object
       properties:
         accessToken:
           type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+          format: int64
         user:
           type: object
           properties:

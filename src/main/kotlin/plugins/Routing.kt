@@ -4,7 +4,10 @@ import features.auth.AuthService
 import features.auth.GithubClient
 import features.auth.GoogleAuthService
 import features.auth.JwksGoogleTokenVerifier
+import features.auth.LoginCodeStore
+import features.auth.SessionService
 import features.auth.authRoutes
+import features.auth.sessionRoutes
 import features.users.UserRepository
 import features.users.UserService
 import features.users.userRoutes
@@ -15,21 +18,18 @@ import io.ktor.server.routing.*
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import security.CompromisedPasswordChecker
 import security.PasswordHasher
-import security.TokenService
 
-fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient) {
+fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient, sessionService: SessionService) {
     val userRepository = UserRepository(database)
-    val tokenService = TokenService.from(environment.config)
 
     val authService = AuthService(
         userRepository = userRepository,
         githubClient = GithubClient(httpClient),
-        tokenService = tokenService,
     )
     val googleAuthService = GoogleAuthService(
         userRepository = userRepository,
         tokenVerifier = JwksGoogleTokenVerifier(environment.config.property("OAuth2.google.web-client-id").getString()),
-        tokenService = tokenService,
+        sessionService = sessionService,
     )
     val userService = UserService(
         userRepository = userRepository,
@@ -44,7 +44,8 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
         }
 
         route("/api/v1") {
-            authRoutes(authService, googleAuthService, appRedirectUri)
+            authRoutes(authService, googleAuthService, sessionService, LoginCodeStore(), appRedirectUri)
+            sessionRoutes(sessionService)
             userRoutes(userService)
         }
     }

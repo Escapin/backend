@@ -9,14 +9,16 @@ import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import org.junit.Assume.assumeTrue
-import security.TokenService
+import security.JwtService
 import java.util.UUID
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Tests d'intégration sur une vraie base PostgreSQL (schéma de database/init.sql).
@@ -35,6 +37,7 @@ class GoogleAuthServiceTest {
     }
 
     private lateinit var userRepository: UserRepository
+    private lateinit var sessionService: SessionService
     private lateinit var service: GoogleAuthService
 
     @BeforeTest
@@ -42,8 +45,10 @@ class GoogleAuthServiceTest {
         val url = System.getenv("TEST_DB_URL")
         assumeTrue("TEST_DB_URL not set: database tests skipped", !url.isNullOrBlank())
 
-        userRepository = UserRepository(R2dbcDatabase.connect(url = url!!))
-        service = GoogleAuthService(userRepository, verifier, TokenService("test-secret", "test-issuer", "test-audience"))
+        val database = R2dbcDatabase.connect(url = url!!)
+        userRepository = UserRepository(database)
+        sessionService = SessionService(SessionRepository(database), JwtService(SECRET, "test-issuer", "test-audience"))
+        service = GoogleAuthService(userRepository, verifier, sessionService)
     }
 
     @Test
@@ -154,6 +159,21 @@ class GoogleAuthServiceTest {
         assertEquals("google_unavailable", error.code)
     }
 
+    @Test
+    fun `each google login opens its own active session`() = runBlocking {
+        val google = newGoogleUser()
+        val first = service.login(GoogleAuthRequest(google.token, pseudo = uniquePseudo(), cguAccepted = true, deviceName = "Pixel 8"))
+        val second = service.login(GoogleAuthRequest(google.token))
+
+        assertEquals(first.user, second.user)
+        val firstSession = JWT.decode(first.accessToken).getClaim("sid").asLong()
+        val secondSession = JWT.decode(second.accessToken).getClaim("sid").asLong()
+        assertNotEquals(firstSession, secondSession)
+        assertTrue(sessionService.isActive(firstSession, first.user.id))
+        assertTrue(sessionService.isActive(secondSession, first.user.id))
+        assertEquals(first.user.id.toString(), JWT.decode(first.accessToken).subject)
+    }
+
     private data class GoogleUser(val token: String, val identity: GoogleIdentity)
 
     private fun newGoogleUser(
@@ -176,6 +196,10 @@ class GoogleAuthServiceTest {
     private fun uniqueId() = UUID.randomUUID().toString().replace("-", "").take(16)
 
     private fun uniquePseudo() = "g_${uniqueId()}"
+
+    private companion object {
+        const val SECRET = "test-secret-that-is-at-least-32-bytes"
+    }
 
     private fun ValidationException.fieldCodes() = errors.orEmpty().map { it.field to it.code }
 }

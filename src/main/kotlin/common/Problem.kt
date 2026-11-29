@@ -46,3 +46,6 @@ class ValidationException(errors: List<FieldError>) :
 
 class ConflictException(code: String, message: String) :
     ApiException(HttpStatusCode.Conflict, code, message)
+
+class UnauthorizedException(code: String, message: String) :
+    ApiException(HttpStatusCode.Unauthorized, code, message)

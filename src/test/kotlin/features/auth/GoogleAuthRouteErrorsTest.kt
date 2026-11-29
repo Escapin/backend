@@ -17,7 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import plugins.configureSerialization
 import plugins.configureStatusPages
-import security.TokenService
+import security.JwtService
 import java.security.KeyPairGenerator
 import java.security.interfaces.RSAPrivateKey
 import java.security.interfaces.RSAPublicKey
@@ -29,7 +29,9 @@ import kotlin.test.assertEquals
 class GoogleAuthRouteErrorsTest {
 
     // Port 1 : connexion refusée immédiatement, comme quand database_dev est éteint.
-    private val unreachableDatabase = UserRepository(R2dbcDatabase.connect(url = "r2dbc:postgresql://u:p@localhost:1/escapin"))
+    private val database = R2dbcDatabase.connect(url = "r2dbc:postgresql://u:p@localhost:1/escapin")
+    private val unreachableDatabase = UserRepository(database)
+    private val sessions = SessionService(SessionRepository(database), JwtService("x".repeat(32), "test", "test"))
 
     private val validIdentity = GoogleTokenVerifier { GoogleIdentity("109876543210", "jean@gmail.com", "Jean", null, null) }
 
@@ -64,7 +66,7 @@ class GoogleAuthRouteErrorsTest {
             configureSerialization()
             configureStatusPages()
             routing {
-                googleAuthRoute(GoogleAuthService(unreachableDatabase, verifier, TokenService("test", "test", "test")))
+                googleAuthRoute(GoogleAuthService(unreachableDatabase, verifier, sessions))
             }
         }
 

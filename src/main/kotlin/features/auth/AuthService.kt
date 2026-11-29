@@ -5,15 +5,14 @@ import database.isUniqueViolation
 import database.tables.ProviderType
 import features.users.UserRepository
 import io.ktor.http.*
-import security.TokenService
 import kotlin.random.Random
 
 class AuthService(
     private val userRepository: UserRepository,
     private val githubClient: GithubClient,
-    private val tokenService: TokenService,
 ) {
-    suspend fun loginWithGithub(githubAccessToken: String): String {
+    /** Retourne l'id de l'utilisateur Escapin lié à ce compte GitHub (créé au besoin). */
+    suspend fun loginWithGithub(githubAccessToken: String): Long {
         val gh = try {
             githubClient.fetchUser(githubAccessToken)
         } catch (_: GithubUnavailableException) {
@@ -21,10 +20,8 @@ class AuthService(
         }
         val uid = gh.id.toString()
 
-        val userId = userRepository.findIdByProvider(ProviderType.GITHUB, uid)
+        return userRepository.findIdByProvider(ProviderType.GITHUB, uid)
             ?: createGithubUser(gh, uid, githubAccessToken)
-
-        return tokenService.create(userId)
     }
 
     private suspend fun createGithubUser(gh: GithubUser, uid: String, accessToken: String): Long {

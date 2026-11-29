@@ -14,6 +14,8 @@ jwt:
   issuer: "https://escapin.app/"
   audience: "escapin-app"
   realm: "Escapin API"
+  # Access token court : un token volé ne sert pas longtemps. Le refresh token (30 j) prend le relais.
+  accessTokenMinutes: 15
 
 OAuth2:
   github:

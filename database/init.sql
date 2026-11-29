@@ -90,3 +90,30 @@ CREATE TABLE pin_participant (
     user_id BIGINT NOT NULL REFERENCES users(id),
     PRIMARY KEY (pin_id, user_id)
 );
+
+-- Une session = un appareil connecté. L'access token porte son id (claim `sid`) :
+-- révoquer la session (logout) coupe l'accès tout de suite, sans attendre l'expiration du JWT.
+CREATE TABLE session (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    device_name text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    revoked_at timestamptz
+);
+
+-- Pour « déconnecter tous mes appareils »
+CREATE INDEX session_user_id_idx ON session (user_id);
+
+-- Seul le hash SHA-256 est stocké : une fuite de la base ne donne aucun jeton utilisable.
+-- Chaque refresh consomme le jeton (used_at) et en crée un nouveau dans la même session.
+-- Un jeton déjà consommé qui revient = vol probable : toute la session est révoquée.
+CREATE TABLE refresh_token (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    session_id BIGINT NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+    token_hash text NOT NULL UNIQUE,
+    expires_at timestamptz NOT NULL,
+    used_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX refresh_token_session_id_idx ON refresh_token (session_id);

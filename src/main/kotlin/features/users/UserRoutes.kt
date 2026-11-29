@@ -2,13 +2,13 @@ package features.users
 
 import io.ktor.http.*
 import io.ktor.server.auth.authenticate
-import io.ktor.server.auth.jwt.JWTPrincipal
-import io.ktor.server.auth.principal
 import io.ktor.server.plugins.ratelimit.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import plugins.AUTH_JWT
 import plugins.RateLimits
+import security.currentUser
 
 fun Route.userRoutes(userService: UserService) {
     rateLimit(RateLimits.PSEUDO_CHECK) {
@@ -32,11 +32,9 @@ fun Route.userRoutes(userService: UserService) {
         }
     }
 
-    authenticate("auth-jwt") {
+    authenticate(AUTH_JWT) {
         get("/me") {
-            val userId = call.principal<JWTPrincipal>()?.subject?.toLongOrNull()
-                ?: return@get call.respond(HttpStatusCode.Unauthorized)
-            val profile = userService.getProfile(userId)
+            val profile = userService.getProfile(call.currentUser().userId)
                 ?: return@get call.respond(HttpStatusCode.NotFound)
             call.response.header(HttpHeaders.CacheControl, "no-store")
             call.respond(profile)

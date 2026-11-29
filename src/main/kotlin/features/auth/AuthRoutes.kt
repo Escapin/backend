@@ -1,5 +1,6 @@
 package features.auth
 
+import common.UnauthorizedException
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
@@ -9,7 +10,13 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import plugins.RateLimits
 
-fun Route.authRoutes(authService: AuthService, googleAuthService: GoogleAuthService, appRedirectUri: String) {
+fun Route.authRoutes(
+    authService: AuthService,
+    googleAuthService: GoogleAuthService,
+    sessionService: SessionService,
+    loginCodes: LoginCodeStore,
+    appRedirectUri: String,
+) {
     route("/auth") {
         rateLimit(RateLimits.OAUTH) {
             googleAuthRoute(googleAuthService)
@@ -25,15 +32,27 @@ fun Route.authRoutes(authService: AuthService, googleAuthService: GoogleAuthServ
                     }
 
                     try {
-                        val token = authService.loginWithGithub(principal.accessToken)
+                        val userId = authService.loginWithGithub(principal.accessToken)
+                        // Code à usage unique (60 s), jamais les jetons eux-mêmes dans l'URL.
+                        val code = loginCodes.issue(userId)
                         call.response.header(HttpHeaders.CacheControl, "no-store")
-                        call.respondRedirect("$appRedirectUri?token=$token")
+                        call.respondRedirect("$appRedirectUri?code=$code")
 
                     } catch (e: Exception) {
                         call.application.log.error("GitHub login failed", e)
                         call.respondRedirect("$appRedirectUri?error=login_failed")
                     }
                 }
+            }
+
+            post("/github/exchange") {
+                val request = call.receive<GithubExchangeRequest>()
+                val userId = loginCodes.consume(request.code)
+                    ?: throw UnauthorizedException("invalid_login_code", "The login code is invalid, expired or already used.")
+                val tokens = sessionService.open(userId, request.deviceName)
+
+                call.response.header(HttpHeaders.CacheControl, "no-store")
+                call.respond(tokens)
             }
         }
     }

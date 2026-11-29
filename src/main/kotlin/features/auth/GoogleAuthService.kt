@@ -10,22 +10,21 @@ import features.users.UserRepository
 import features.users.UserResponse
 import features.users.validators.RegisterValidator
 import io.ktor.http.*
-import security.TokenService
 
 /**
- * Connexion Google : l'app envoie un ID token, on renvoie un JWT Escapin.
+ * Connexion Google : l'app envoie un ID token, on ouvre une session Escapin (access + refresh token).
  * Compte inconnu → `registration_required`, puis l'app rappelle avec pseudo + CGU.
  */
-class  GoogleAuthService(
+class GoogleAuthService(
     private val userRepository: UserRepository,
     private val tokenVerifier: GoogleTokenVerifier,
-    private val tokenService: TokenService,
+    private val sessionService: SessionService,
 ) {
     suspend fun login(request: GoogleAuthRequest): AuthResponse {
         val identity = verify(request.idToken)
 
         // Compte déjà lié à ce Google : connexion directe.
-        userRepository.findUserByProvider(ProviderType.GOOGLE, identity.subject)?.let { return authResponse(it) }
+        userRepository.findUserByProvider(ProviderType.GOOGLE, identity.subject)?.let { return authResponse(it, request.deviceName) }
 
         // Vérifié avant le pseudo : inutile de faire remplir un formulaire voué à échouer.
         // Pas de liaison auto : l'e-mail d'un compte mot de passe n'est jamais vérifié.
@@ -39,7 +38,7 @@ class  GoogleAuthService(
         val pseudo = validateRegistration(rawPseudo, request.cguAccepted)
         if (userRepository.existsByPseudo(pseudo)) throw pseudoTaken()
 
-        return authResponse(createUser(identity, pseudo))
+        return authResponse(createUser(identity, pseudo), request.deviceName)
     }
 
     private suspend fun verify(idToken: String): GoogleIdentity {
@@ -92,7 +91,8 @@ class  GoogleAuthService(
 
     private suspend fun isEmailUsed(email: String?) = email != null && userRepository.existsByEmail(email)
 
-    private fun authResponse(user: UserResponse) = AuthResponse(tokenService.create(user.id), user)
+    private suspend fun authResponse(user: UserResponse, deviceName: String?) =
+        AuthResponse(sessionService.open(user.id, deviceName), user)
 
     private fun cleanProfileName(value: String?): String? =
         value?.filterNot(Char::isISOControl)?.trim()?.take(NAME_MAX_LENGTH)?.ifEmpty { null }
