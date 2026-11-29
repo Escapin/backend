@@ -8,7 +8,8 @@ import security.PasswordHasher
 class AuthService(private val userRepository: UserRepository,
                   private val passwordHasher: PasswordHasher ,   // ce que vous trouvez
                   private val refreshTokenService: RefreshTokenService,
-                  private val jwtService: JwtService) {
+                  private val jwtService: JwtService,
+                  private val repository: RefreshTokenRepository) {
 
     suspend fun register(request: RegisterRequest): RegisterResponse {
         // TODO: valider les champs (pseudo, email, mot de passe, cguAccepted)
@@ -37,7 +38,29 @@ class AuthService(private val userRepository: UserRepository,
         return TokenResponse(
             accessToken = accessToken,
             refreshToken = issued.rawToken,
-            expiresIn = 900, // 15 min
+            expiresIn = jwtService.accessTokenLifetime.seconds, // 15 min
         )
+    }
+
+    suspend fun refresh(request: RefreshRequest): TokenResponse {
+        // de la requête on extrait le refresh token envoyé
+        // il est analysé dans rotate pour vérifier s'il est encore valable
+
+        val issuedRefreshToken =refreshTokenService.rotate(request.refreshToken)
+        //si le refresh token est encore valable alors il est utilisé par le jwtService pour générer avec l'id user et l'id de la session µ
+        // un nouvel accessToken de (15m)
+        val accessToken = jwtService.generateAccessToken(issuedRefreshToken.userId, issuedRefreshToken.sessionId)
+        return TokenResponse(
+            accessToken = accessToken,
+            refreshToken = issuedRefreshToken.rawToken,
+            expiresIn = jwtService.accessTokenLifetime.seconds,
+        )
+    }
+
+    suspend fun logout(sessionId: Long) {
+        // si elle renvoie false ou true le résultat est bon
+        // soit la session est déjà révoqué , soit elle vient de l'être
+        refreshTokenService.revokeSession(sessionId)
+
     }
 }

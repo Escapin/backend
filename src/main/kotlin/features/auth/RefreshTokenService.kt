@@ -22,7 +22,7 @@ class RefreshTokenService(
 
         val sessionId = repository.insert(userId, tokenHash, deviceName, expiresAt)  // ← on garde l'id
 
-        return IssuedRefreshToken(sessionId, rawToken)
+        return IssuedRefreshToken(sessionId, rawToken,userId)
     }
 
     suspend fun rotate(rawToken: String): IssuedRefreshToken  {
@@ -52,6 +52,10 @@ class RefreshTokenService(
         if(record != null){
             repository.revoke(record.id)
         }
+    }
+
+    suspend fun revokeSession(sessionId: Long) {
+        repository.revoke(sessionId)
     }
 
 }

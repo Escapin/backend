@@ -20,6 +20,7 @@ import security.TokenHasher
 fun Application.configureRouting(database: R2dbcDatabase) {
     val config = environment.config
     val userRepository = UserRepository(database)
+    val repository = RefreshTokenRepository(database)
     val passwordHasher = PasswordHasher()
 
     val jwtService = JwtService(
@@ -37,6 +38,7 @@ fun Application.configureRouting(database: R2dbcDatabase) {
         passwordHasher = passwordHasher,
         refreshTokenService = refreshTokenService,
         jwtService = jwtService,
+        repository = repository,
     )
     val userService = UserService(
         userRepository = userRepository,

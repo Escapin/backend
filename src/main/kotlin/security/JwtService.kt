@@ -10,7 +10,7 @@ class JwtService(
     secret: String,                              //le secret n'est utilisable que pendant la création de l'objet
     private val issuer: String,
     private val audience: String,
-    private val accessTokenLifetime: Duration = Duration.ofMinutes(15),
+     val accessTokenLifetime: Duration = Duration.ofMinutes(15),
 ) {
     // création de l'outil de signature avec le secret comme clé , réutilisé car ne change pas
     private val algorithm = Algorithm.HMAC256(secret)
