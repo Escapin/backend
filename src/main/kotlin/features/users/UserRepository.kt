@@ -19,7 +19,7 @@ import java.time.ZoneOffset
 class UserRepository(private val database: R2dbcDatabase) {
     suspend fun existsByPseudo(pseudo: String): Boolean = suspendTransaction(database) {
         Users.selectAll().where {
-            Users.pseudo.lowerCase() eq pseudo.lowercase()
+            Users.username.lowerCase() eq pseudo.lowercase()
         }.count() > 0
     }
 
@@ -37,17 +37,17 @@ class UserRepository(private val database: R2dbcDatabase) {
         surname: String?,
     ): UserResponse = suspendTransaction(database) {
         val inserted = Users.insert {
-            it[Users.pseudo] = pseudo
+            it[Users.username] = pseudo
             it[Users.email] = email
             it[Users.passwordHash] = passwordHash
             it[Users.name] = name
             it[Users.surname] = surname
-            it[Users.cguAcceptedAt] = OffsetDateTime.now(ZoneOffset.UTC)
+            it[Users.termsAcceptedAt] = OffsetDateTime.now(ZoneOffset.UTC)
         }
         val userId = inserted[Users.id]
 
         AuthProviders.insert {
-            it[AuthProviders.idUser] = userId
+            it[AuthProviders.userId] = userId
             it[AuthProviders.provider] = ProviderType.US
             it[AuthProviders.providerUid] = userId.value.toString()
         }
@@ -61,7 +61,7 @@ class UserRepository(private val database: R2dbcDatabase) {
                 .where { AuthProviders.providerUid eq providerUid }
                 .toList()
                 .firstOrNull { it[AuthProviders.provider] == provider }
-                ?.get(AuthProviders.idUser)
+                ?.get(AuthProviders.userId)
                 ?.value
         }
 
@@ -76,7 +76,7 @@ class UserRepository(private val database: R2dbcDatabase) {
                 ?.let { row ->
                     UserResponse(
                         id = row[Users.id].value,
-                        pseudo = row[Users.pseudo],
+                        pseudo = row[Users.username],
                         name = row[Users.name],
                         surname = row[Users.surname],
                     )
@@ -93,17 +93,17 @@ class UserRepository(private val database: R2dbcDatabase) {
         surname: String? = null,
     ): Long = suspendTransaction(database) {
         val inserted = Users.insert {
-            it[Users.pseudo] = pseudo
+            it[Users.username] = pseudo
             it[Users.email] = email
             it[Users.name] = name
             it[Users.surname] = surname
-            it[Users.urlPhotoProfil] = avatarUrl
-            it[Users.cguAcceptedAt] = OffsetDateTime.now(ZoneOffset.UTC)
+            it[Users.profilePictureUrl] = avatarUrl
+            it[Users.termsAcceptedAt] = OffsetDateTime.now(ZoneOffset.UTC)
         }
         val userId = inserted[Users.id]
 
         AuthProviders.insert {
-            it[AuthProviders.idUser] = userId
+            it[AuthProviders.userId] = userId
             it[AuthProviders.provider] = provider
             it[AuthProviders.providerUid] = providerUid
         }
@@ -118,11 +118,11 @@ class UserRepository(private val database: R2dbcDatabase) {
             ?.let {
                 MeResponse(
                     id = it[Users.id].value,
-                    pseudo = it[Users.pseudo],
+                    pseudo = it[Users.username],
                     email = it[Users.email],
                     name = it[Users.name],
                     surname = it[Users.surname],
-                    avatarUrl = it[Users.urlPhotoProfil],
+                    avatarUrl = it[Users.profilePictureUrl],
                 )
             }
     }

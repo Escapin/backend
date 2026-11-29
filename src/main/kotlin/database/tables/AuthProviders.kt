@@ -3,7 +3,7 @@ package database.tables
 import org.jetbrains.exposed.v1.core.Table
 
 object AuthProviders : Table("auth_provider") {
-    val idUser = reference("id_user", Users)
+    val userId = reference("user_id", Users)
 
     val provider = pgEnumeration(
         name = "provider",

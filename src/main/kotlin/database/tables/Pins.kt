@@ -5,23 +5,23 @@ import org.jetbrains.exposed.v1.javatime.date
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 
 object Pins : LongIdTable("pin") {
-    val idUser = reference("id_user", Users)
-    val idVoyage = reference("id_voyage", Voyages).nullable()
-    val titre = text("titre")
-    val descriptionPin = text("description_pin").nullable()
-    val lieux = text("lieux").nullable()
+    val userId = reference("user_id", Users)
+    val tripId = reference("trip_id", Trips).nullable()
+    val title = text("title")
+    val description = text("description").nullable()
+    val place = text("place").nullable()
     val countryCode = text("country_code").nullable()
     val latitude = double("latitude")
     val longitude = double("longitude")
 
-    val datePin = date("date_pin").databaseGenerated()
+    val pinDate = date("pin_date").databaseGenerated()
 
-    val visibilite = customEnumeration(
-        name = "visibilite",
-        sql = "visibilite_type",
-        fromDb = { Visibilite.fromDb(it as String) },
+    val visibility = customEnumeration(
+        name = "visibility",
+        sql = "visibility_type",
+        fromDb = { Visibility.fromDb(it as String) },
         toDb = { it.db },
     )
-    val favori = bool("favori").default(false)
+    val favorite = bool("favorite").default(false)
     val createdAt = timestampWithTimeZone("created_at").databaseGenerated()
 }

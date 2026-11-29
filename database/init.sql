@@ -5,53 +5,53 @@
 -- Nécessaire pour le type GEOGRAPHY
 CREATE EXTENSION IF NOT EXISTS postgis;
 
-CREATE TYPE visibilite_type AS ENUM ('friends', 'private', 'public');
+CREATE TYPE visibility_type AS ENUM ('friends', 'private', 'public');
 CREATE TYPE provider_type AS ENUM ('google', 'github', 'apple', 'us');
 
 CREATE TABLE users (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    pseudo text NOT NULL,
+    username text NOT NULL,
     email text,
     password_hash text,
     name text,
     surname text,
-    ville_origine text,
-    url_photo_profil text,
-    url_photo_fond_profil text,
-    cgu_accepted_at timestamptz NOT NULL,
+    home_city text,
+    profile_picture_url text,
+    banner_picture_url text,
+    terms_accepted_at timestamptz NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE UNIQUE INDEX users_pseudo_lower_key ON users (lower(pseudo));
+CREATE UNIQUE INDEX users_username_lower_key ON users (lower(username));
 CREATE UNIQUE INDEX users_email_lower_key ON users (lower(email)) WHERE email IS NOT NULL;
 
 ALTER TABLE users
-    ADD CONSTRAINT users_pseudo_format CHECK (pseudo ~ '^[A-Za-z0-9_.]{3,30}$');
+    ADD CONSTRAINT users_username_format CHECK (username ~ '^[A-Za-z0-9_.]{3,30}$');
 
 CREATE TABLE auth_provider (
-    id_user BIGINT NOT NULL REFERENCES users(id),
+    user_id BIGINT NOT NULL REFERENCES users(id),
     provider provider_type NOT NULL,
     provider_uid text NOT NULL,
     PRIMARY KEY (provider, provider_uid)
 );
 
 -- Créée avant pin car pin la référence ; la FK vers images est ajoutée plus bas
-CREATE TABLE voyage (
+CREATE TABLE trip (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    id_user BIGINT NOT NULL REFERENCES users(id),
-    titre text NOT NULL,
-    date_debut date,
-    date_fin date,
-    id_image_cover BIGINT
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    title text NOT NULL,
+    start_date date,
+    end_date date,
+    cover_image_id BIGINT
 );
 
 CREATE TABLE pin (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    id_user BIGINT NOT NULL REFERENCES users(id),
-    id_voyage BIGINT REFERENCES voyage(id),
-    titre text NOT NULL,
-    description_pin text,
-    lieux text,
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    trip_id BIGINT REFERENCES trip(id),
+    title text NOT NULL,
+    description text,
+    place text,
     country_code text,
     latitude double precision NOT NULL,
     longitude double precision NOT NULL,
@@ -59,34 +59,34 @@ CREATE TABLE pin (
     geom GEOGRAPHY(Point, 4326) GENERATED ALWAYS AS (
         ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography
     ) STORED,
-    date_pin date NOT NULL DEFAULT CURRENT_DATE,
-    visibilite visibilite_type NOT NULL,
-    favori boolean NOT NULL DEFAULT false,
+    pin_date date NOT NULL DEFAULT CURRENT_DATE,
+    visibility visibility_type NOT NULL,
+    favorite boolean NOT NULL DEFAULT false,
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE images (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    id_pin BIGINT NOT NULL REFERENCES pin(id),
+    pin_id BIGINT NOT NULL REFERENCES pin(id),
     picture_url text NOT NULL,
     position smallint NOT NULL DEFAULT 0,
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
-ALTER TABLE voyage
-    ADD CONSTRAINT voyage_image_cover_fk FOREIGN KEY (id_image_cover) REFERENCES images(id);
+ALTER TABLE trip
+    ADD CONSTRAINT trip_cover_image_fk FOREIGN KEY (cover_image_id) REFERENCES images(id);
 
-CREATE TABLE liste_amis (
-    id_user BIGINT NOT NULL REFERENCES users(id),
-    id_friend BIGINT NOT NULL REFERENCES users(id),
-    status varchar(8) NOT NULL CHECK (status IN ('Accepter', 'Refuser')),
+CREATE TABLE friendship (
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    friend_id BIGINT NOT NULL REFERENCES users(id),
+    status varchar(8) NOT NULL CHECK (status IN ('accepted', 'rejected')),
     created_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (id_user, id_friend),
-    CHECK (id_user <> id_friend)
+    PRIMARY KEY (user_id, friend_id),
+    CHECK (user_id <> friend_id)
 );
 
 CREATE TABLE pin_participant (
-    id_pin BIGINT NOT NULL REFERENCES pin(id),
-    id_user BIGINT NOT NULL REFERENCES users(id),
-    PRIMARY KEY (id_pin, id_user)
+    pin_id BIGINT NOT NULL REFERENCES pin(id),
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    PRIMARY KEY (pin_id, user_id)
 );
