@@ -8,6 +8,5 @@ object Voyages : LongIdTable("voyage") {
     val titre = text("titre")
     val dateDebut = date("date_debut").nullable()
     val dateFin = date("date_fin").nullable()
-
-    val idImageCover = long("id_image_cover").nullable()
+    val idImageCover = optReference("id_image_cover", Medias)
 }

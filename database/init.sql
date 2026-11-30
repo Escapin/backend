@@ -7,6 +7,7 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 
 CREATE TYPE visibilite_type AS ENUM ('friends', 'private', 'public');
 CREATE TYPE provider_type AS ENUM ('google', 'github', 'apple', 'us');
+CREATE TYPE media_kind AS ENUM ('avatar', 'banner', 'pin_photo', 'voyage_cover');
 
 CREATE TABLE users (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -16,8 +17,8 @@ CREATE TABLE users (
     name text,
     surname text,
     ville_origine text,
-    url_photo_profil text,
-    url_photo_fond_profil text,
+    avatar_media_id uuid,
+    banner_media_id uuid,
     cgu_accepted_at timestamptz NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -35,14 +36,32 @@ CREATE TABLE auth_provider (
     PRIMARY KEY (provider, provider_uid)
 );
 
--- Créée avant pin car pin la référence ; la FK vers images est ajoutée plus bas
+CREATE TABLE media (
+    id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+    owner_user_id BIGINT NOT NULL REFERENCES users(id),
+    kind media_kind NOT NULL,
+    storage_key text NOT NULL,
+    thumbnail_key text,
+    width integer NOT NULL CHECK (width > 0),
+    height integer NOT NULL CHECK (height > 0),
+    size_bytes integer NOT NULL CHECK (size_bytes > 0),
+    mime_type text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX media_owner_kind_idx ON media (owner_user_id, kind);
+
+ALTER TABLE users
+    ADD CONSTRAINT users_avatar_media_fk FOREIGN KEY (avatar_media_id) REFERENCES media(id) ON DELETE SET NULL,
+    ADD CONSTRAINT users_banner_media_fk FOREIGN KEY (banner_media_id) REFERENCES media(id) ON DELETE SET NULL;
+
 CREATE TABLE voyage (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_user BIGINT NOT NULL REFERENCES users(id),
     titre text NOT NULL,
     date_debut date,
     date_fin date,
-    id_image_cover BIGINT
+    id_image_cover uuid REFERENCES media(id) ON DELETE SET NULL
 );
 
 CREATE TABLE pin (
@@ -65,16 +84,14 @@ CREATE TABLE pin (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE images (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    id_pin BIGINT NOT NULL REFERENCES pin(id),
-    picture_url text NOT NULL,
+CREATE TABLE pin_media (
+    id_pin BIGINT NOT NULL REFERENCES pin(id) ON DELETE CASCADE,
+    id_media uuid NOT NULL REFERENCES media(id) ON DELETE CASCADE,
     position smallint NOT NULL DEFAULT 0,
-    created_at timestamptz NOT NULL DEFAULT now()
+    PRIMARY KEY (id_pin, id_media)
 );
 
-ALTER TABLE voyage
-    ADD CONSTRAINT voyage_image_cover_fk FOREIGN KEY (id_image_cover) REFERENCES images(id);
+CREATE INDEX pin_media_pin_position_idx ON pin_media (id_pin, position);
 
 CREATE TABLE liste_amis (
     id_user BIGINT NOT NULL REFERENCES users(id),

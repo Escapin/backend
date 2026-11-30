@@ -10,8 +10,8 @@ object Users : LongIdTable("users") {
     val name = text("name").nullable()
     val surname = text("surname").nullable()
     val villeOrigine = text("ville_origine").nullable()
-    val urlPhotoProfil = text("url_photo_profil").nullable()
-    val urlPhotoFondProfil = text("url_photo_fond_profil").nullable()
+    val avatarMediaId = optReference("avatar_media_id", Medias)
+    val bannerMediaId = optReference("banner_media_id", Medias)
     val cguAcceptedAt = timestampWithTimeZone("cgu_accepted_at")
     val createdAt = timestampWithTimeZone("created_at").databaseGenerated()
 }
