@@ -7,5 +7,5 @@ data class Friend(
     val id: Long,
     val pseudo : String ,
     val name : String? ,
-    val urlPhotoProfil : String? ,
+    val avatarMediaId : String? ,
 )

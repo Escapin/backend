@@ -2,7 +2,6 @@ package features.friendList
 
 import database.tables.Friendships
 import database.tables.Users
-import database.tables.Users.pseudo
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import org.jetbrains.exposed.v1.core.JoinType
@@ -59,9 +58,9 @@ class FriendListRepository(private val database : R2dbcDatabase) {
             .map { row ->
                 Friend(
                     id = row[Users.id].value,
-                    pseudo = row[Users.pseudo],
+                    pseudo = row[Users.username],
                     name = row[Users.name],
-                    urlPhotoProfil = row[Users.urlPhotoProfil],
+                    avatarMediaId = row[Users.avatarMediaId]?.value?.toString(),
                 )
             }
             .toList()
@@ -74,14 +73,14 @@ class FriendListRepository(private val database : R2dbcDatabase) {
         // join = jointure , inner = garde seulement les lignes avec une correspondance
         // en associant idSender à idUser donc celui qui a envoyé la demande
         Friendships.join(Users, JoinType.INNER, Friendships.senderId, Users.id)
-            .select(Users.id, Users.pseudo, Users.name, Users.urlPhotoProfil)
+            .select(Users.id, Users.username, Users.name, Users.avatarMediaId)
             .where { (Friendships.receiverId eq idUser) and (Friendships.status eq "pending") }
             .map {
                 Friend(                         // renvoie un objet Dto User
                     id = it[Users.id].value,
-                    pseudo = it[Users.pseudo],
+                    pseudo = it[Users.username],
                     name = it[Users.name],
-                    urlPhotoProfil = it[Users.urlPhotoProfil],
+                    avatarMediaId = it[Users.avatarMediaId]?.value?.toString(),
                     )
                 }.toList()
         }
@@ -143,14 +142,14 @@ class FriendListRepository(private val database : R2dbcDatabase) {
         //identique à la méthode getFriendRequests sauf qu'ici on récupère les idReceiver car nous sommes
         // celui qui émet la demande
         Friendships.join(Users, JoinType.INNER, Friendships.receiverId, Users.id)
-            .select(Users.id, Users.pseudo, Users.name, Users.urlPhotoProfil)
+            .select(Users.id, Users.username, Users.name, Users.avatarMediaId)
             .where { (Friendships.senderId eq idUser) and (Friendships.status eq "pending") }
             .map {
                 Friend(
                     id = it[Users.id].value,
-                    pseudo = it[Users.pseudo],
+                    pseudo = it[Users.username],
                     name = it[Users.name],
-                    urlPhotoProfil = it[Users.urlPhotoProfil],
+                    avatarMediaId = it[Users.avatarMediaId]?.value?.toString(),
                 )
             }.toList()
     }
@@ -167,16 +166,16 @@ class FriendListRepository(private val database : R2dbcDatabase) {
         if (q.length < 2) return emptyList()
 
         return suspendTransaction(database) {
-            Users.select(Users.id, Users.pseudo, Users.name, Users.urlPhotoProfil)
-                .where { (Users.pseudo.lowerCase() like "%$q%") and (Users.id neq idUser) }
-                .orderBy(Users.pseudo)
+            Users.select(Users.id, Users.username, Users.name, Users.avatarMediaId)
+                .where { (Users.username.lowerCase() like "%$q%") and (Users.id neq idUser) }
+                .orderBy(Users.username)
                 .limit(20)
                 .map {
                     Friend(
                         id = it[Users.id].value,
-                        pseudo = it[Users.pseudo],
+                        pseudo = it[Users.username],
                         name = it[Users.name],
-                        urlPhotoProfil = it[Users.urlPhotoProfil],
+                        avatarMediaId = it[Users.avatarMediaId]?.value?.toString(),
                     )
                 }
                 .toList()
