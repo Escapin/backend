@@ -8,6 +8,8 @@ object RateLimits {
     val REGISTER = RateLimitName("register")
     val PSEUDO_CHECK = RateLimitName("pseudo-check")
     val MEDIA_UPLOAD = RateLimitName("media-upload")
+    val LOGIN = RateLimitName("login")
+    val REFRESH = RateLimitName("refresh")
 }
 
 fun Application.configureRateLimiting() {
@@ -25,6 +27,14 @@ fun Application.configureRateLimiting() {
         }
 
         register(RateLimits.MEDIA_UPLOAD) {
+            rateLimiter(limit = 20, refillPeriod = 1.minutes)
+        }
+
+        register(RateLimits.LOGIN) {
+            rateLimiter(limit = 5, refillPeriod = 1.minutes)
+        }
+
+        register(RateLimits.REFRESH){
             rateLimiter(limit = 20, refillPeriod = 1.minutes)
         }
     }

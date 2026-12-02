@@ -17,3 +17,8 @@ data class RegisterResponse(
     val id: Long,
     val pseudo: String,
 )
+
+@Serializable
+data class RefreshRequest(
+    val refreshToken : String,
+    )

@@ -107,3 +107,16 @@ CREATE TABLE pin_participant (
     id_user BIGINT NOT NULL REFERENCES users(id),
     PRIMARY KEY (id_pin, id_user)
 );
+
+CREATE TABLE refreshtokens (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_user BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash text NOT NULL UNIQUE,
+    device_name text,
+    expires_at timestamptz NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    revoked_at timestamptz
+);
+
+-- Pour retrouver vite les sessions d'un utilisateur (ex. : « déconnecter tous mes appareils »)
+CREATE INDEX refreshtokens_id_user_idx ON refreshtokens (id_user);
