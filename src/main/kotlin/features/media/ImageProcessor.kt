@@ -26,13 +26,12 @@ class ProcessedImage(
 }
 
 /**
- * Valide, nettoie et redimensionne une image uploadée.
+ * **Utility class for processing images**
  *
- * - ne fait pas confiance au Content-Type : vérifie les magic bytes puis décode réellement l'image
- * - refuse les images aux dimensions démesurées AVANT de les décoder (décompression bomb)
- * - applique l'orientation EXIF puis ré-encode en JPEG : toutes les métadonnées (dont le GPS) disparaissent
- * - produit une version "full" (max [maxFullSide] px) et une miniature (max [thumbSide] px)
- * - limite le nombre de traitements simultanés ([concurrency]) pour protéger la mémoire
+ * 1. Validates the image (magic bytes + dimensions)
+ * 2. Corrects the EXIF orientation
+ * 3. Resizes (full size + thumbnail)
+ * 4. Re-encodes as JPEG without metadata
  */
 class ImageProcessor(
     private val maxFullSide: Int = 2048,
@@ -45,12 +44,17 @@ class ImageProcessor(
     private val permits = Semaphore(concurrency)
 
     init {
-        ImageIO.setUseCache(false) // pas de fichiers temporaires
+        ImageIO.setUseCache(false)
         System.setProperty("java.awt.headless", "true")
     }
 
-    suspend fun process(raw: ByteArray): ProcessedImage =
-        permits.withPermit { withContext(Dispatchers.Default) { processBlocking(raw) } }
+    suspend fun process(raw: ByteArray): ProcessedImage {
+        return permits.withPermit {
+            withContext(Dispatchers.Default) {
+                processBlocking(raw)
+            }
+        }
+    }
 
     private fun processBlocking(raw: ByteArray): ProcessedImage {
         if (!isJpeg(raw) && !isPng(raw)) throw UnsupportedImageException()
@@ -62,11 +66,13 @@ class ImageProcessor(
         }
 
         val decoded = try {
-            val builder = Thumbnails.of(ByteArrayInputStream(raw)) // applique l'orientation EXIF
+            val builder = Thumbnails.of(ByteArrayInputStream(raw))
             if (max(srcWidth, srcHeight) > maxFullSide) builder.size(maxFullSide, maxFullSide) else builder.scale(1.0)
             builder.asBufferedImage()
+
         } catch (e: IOException) {
             throw UnsupportedImageException()
+
         } catch (e: RuntimeException) {
             throw UnsupportedImageException()
         }
@@ -90,8 +96,10 @@ class ImageProcessor(
             try {
                 reader.setInput(iis, true, true)
                 return reader.getWidth(0) to reader.getHeight(0)
+
             } catch (e: IOException) {
                 throw UnsupportedImageException()
+
             } finally {
                 reader.dispose()
             }
@@ -104,7 +112,6 @@ class ImageProcessor(
         return builder.asBufferedImage()
     }
 
-    /** JPEG n'a pas de transparence : on aplatit sur fond blanc (sinon les PNG transparents deviennent noirs). */
     private fun flattenToRgb(image: BufferedImage): BufferedImage {
         val rgb = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB)
         val g = rgb.createGraphics()
@@ -112,6 +119,7 @@ class ImageProcessor(
             g.color = Color.WHITE
             g.fillRect(0, 0, image.width, image.height)
             g.drawImage(image, 0, 0, null)
+
         } finally {
             g.dispose()
         }
@@ -131,15 +139,28 @@ class ImageProcessor(
                 writer.write(null, IIOImage(image, null, null), params) // métadonnées null => pas d'EXIF
             }
             return out.toByteArray()
+
         } finally {
             writer.dispose()
         }
     }
 
-    private fun isJpeg(b: ByteArray) =
-        b.size > 3 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() && b[2] == 0xFF.toByte()
+    private fun isJpeg(b: ByteArray): Boolean {
+        return b.size > 3 &&
+               b[0] == 0xFF.toByte() &&
+               b[1] == 0xD8.toByte() &&
+               b[2] == 0xFF.toByte()
+    }
 
-    private fun isPng(b: ByteArray) = b.size > 8 &&
-        b[0] == 0x89.toByte() && b[1] == 0x50.toByte() && b[2] == 0x4E.toByte() && b[3] == 0x47.toByte() &&
-        b[4] == 0x0D.toByte() && b[5] == 0x0A.toByte() && b[6] == 0x1A.toByte() && b[7] == 0x0A.toByte()
+    private fun isPng(b: ByteArray): Boolean {
+        return b.size > 8 &&
+               b[0] == 0x89.toByte() &&
+               b[1] == 0x50.toByte() &&
+               b[2] == 0x4E.toByte() &&
+               b[3] == 0x47.toByte() &&
+               b[4] == 0x0D.toByte() &&
+               b[5] == 0x0A.toByte() &&
+               b[6] == 0x1A.toByte() &&
+               b[7] == 0x0A.toByte()
+    }
 }
