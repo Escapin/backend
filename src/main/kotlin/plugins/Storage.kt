@@ -17,7 +17,10 @@ fun Application.configureMediaStorage(): MediaStorage {
     )
 
     val storage = TigrisMediaStorage.create(storageConfig)
-    monitor.subscribe(ApplicationStopped) { storage.close() }
+    monitor.subscribe(ApplicationStopped) {
+        storage.close()
+    }
+
     log.info("Media storage configured: bucket=${storageConfig.bucket}")
     return storage
 }

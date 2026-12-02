@@ -3,6 +3,8 @@ package features.media
 import common.ApiException
 import common.FieldError
 import common.ValidationException
+import common.toUuidOrNull
+import common.userId
 import database.tables.MediaKind
 import io.ktor.http.*
 import io.ktor.http.content.*
@@ -15,21 +17,15 @@ import io.ktor.server.routing.*
 import io.ktor.utils.io.*
 import plugins.RateLimits
 import java.io.ByteArrayOutputStream
-import java.util.UUID
 
 private const val MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
-/**
- * POST   /media        multipart/form-data : champs `kind` (avatar|banner|pin_photo|voyage_cover) et `file`
- * GET    /media/{id}   métadonnées + URLs présignées fraîches (avec contrôle d'accès)
- * DELETE /media/{id}   suppression (propriétaire uniquement)
- */
 fun Route.mediaRoutes(mediaService: MediaService) {
     authenticate("auth-jwt") {
         route("/media") {
             rateLimit(RateLimits.MEDIA_UPLOAD) {
                 post {
-                    val userId = call.currentUserId()
+                    val userId = call.userId()
                     val upload = call.receiveUpload(mediaService.maxUploadBytes)
                     val media = mediaService.upload(userId, upload.kind, upload.bytes)
 
@@ -40,7 +36,7 @@ fun Route.mediaRoutes(mediaService: MediaService) {
             }
 
             get("/{id}") {
-                val userId = call.currentUserId()
+                val userId = call.userId()
                 val id = call.parameters["id"].toUuidOrNull() ?: throw MediaNotFoundException()
                 val media = mediaService.get(userId, id)
 
@@ -49,7 +45,7 @@ fun Route.mediaRoutes(mediaService: MediaService) {
             }
 
             delete("/{id}") {
-                val userId = call.currentUserId()
+                val userId = call.userId()
                 val id = call.parameters["id"].toUuidOrNull() ?: throw MediaNotFoundException()
                 mediaService.delete(userId, id)
                 call.respond(HttpStatusCode.NoContent)
@@ -58,19 +54,19 @@ fun Route.mediaRoutes(mediaService: MediaService) {
     }
 }
 
-internal fun String?.toUuidOrNull(): UUID? = this?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+
 
 private class UploadPayload(val kind: MediaKind, val bytes: ByteArray)
 
 private suspend fun ApplicationCall.receiveUpload(maxBytes: Int): UploadPayload {
-    if (!request.contentType().match(ContentType.MultiPart.FormData)) {
+    if (!request.contentType().match(ContentType.MultiPart.FormData)) { // Content-Type: multipart/form-data
         throw ApiException(
             HttpStatusCode.UnsupportedMediaType,
             "unsupported_media_type",
             "Send multipart/form-data with the fields 'kind' and 'file'.",
         )
     }
-    // Refus rapide quand le client annonce déjà un corps trop gros.
+
     val declared = request.contentLength()
     if (declared != null && declared > maxBytes + MULTIPART_OVERHEAD_BYTES) throw MediaTooLargeException(maxBytes)
 
@@ -87,7 +83,7 @@ private suspend fun ApplicationCall.receiveUpload(maxBytes: Int): UploadPayload 
                 else -> Unit
             }
         } finally {
-            part.dispose()
+            part.release()
         }
     }
 
@@ -104,7 +100,6 @@ private suspend fun ApplicationCall.receiveUpload(maxBytes: Int): UploadPayload 
     return UploadPayload(kind!!, bytes!!)
 }
 
-/** Lit au plus [maxBytes] octets : on s'arrête dès le dépassement, sans charger tout le corps en mémoire. */
 private suspend fun ByteReadChannel.readLimited(maxBytes: Int): ByteArray {
     val out = ByteArrayOutputStream()
     val buffer = ByteArray(16 * 1024)
@@ -116,5 +111,6 @@ private suspend fun ByteReadChannel.readLimited(maxBytes: Int): ByteArray {
             if (out.size() > maxBytes) throw MediaTooLargeException(maxBytes)
         }
     }
+
     return out.toByteArray()
 }

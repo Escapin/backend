@@ -9,9 +9,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 
 /**
- * Tâche de fond : supprime régulièrement les médias jamais rattachés
- * (uploads abandonnés, photos d'un pin supprimé, anciens avatars...).
- * [minAge] laisse le temps au client d'enchaîner `POST /media` puis le rattachement.
+ * **Core task**: Regularly deletes media that have never been linked
  */
 fun Application.startMediaCleanup(
     mediaService: MediaService,
@@ -24,8 +22,10 @@ fun Application.startMediaCleanup(
             try {
                 val deleted = mediaService.deleteOrphans(minAge)
                 if (deleted > 0) logger.info("Media cleanup: removed $deleted orphan media")
+
             } catch (e: CancellationException) {
                 throw e
+
             } catch (e: Exception) {
                 logger.error("Media cleanup failed", e)
             }

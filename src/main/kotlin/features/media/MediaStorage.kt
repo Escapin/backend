@@ -10,12 +10,10 @@ import aws.smithy.kotlin.runtime.content.ByteStream
 import aws.smithy.kotlin.runtime.net.url.Url
 import kotlin.time.Duration
 
-/** Abstraction du stockage objet : permet de tester sans réseau (voir [InMemoryMediaStorage]). */
 interface MediaStorage {
     suspend fun put(key: String, bytes: ByteArray, contentType: String)
     suspend fun delete(key: String)
 
-    /** URL de lecture temporaire. Calcul local (signature), aucun appel réseau. */
     suspend fun presignGet(key: String, ttl: Duration): String
 }
 
@@ -27,7 +25,7 @@ data class StorageConfig(
     val secretAccessKey: String,
 )
 
-/** Tigris (compatible S3) : endpoint https://t3.storage.dev, région "auto". Le bucket reste privé. */
+
 class TigrisMediaStorage private constructor(
     private val client: S3Client,
     private val bucketName: String,
@@ -40,7 +38,6 @@ class TigrisMediaStorage private constructor(
             body = ByteStream.fromBytes(bytes)
             this.contentType = contentType
             contentLength = bytes.size.toLong()
-            // Les objets sont immuables (nouvel UUID à chaque upload) : cache agressif côté client.
             cacheControl = "private, max-age=31536000, immutable"
         })
     }
@@ -71,15 +68,13 @@ class TigrisMediaStorage private constructor(
                     accessKeyId = config.accessKeyId
                     secretAccessKey = config.secretAccessKey
                 }
-                // Si PutObject échoue avec une erreur de checksum chez Tigris, voir les options
-                // requestChecksumCalculation / responseChecksumValidation (WHEN_REQUIRED) du client S3.
             }
             return TigrisMediaStorage(client, config.bucket)
         }
     }
 }
 
-/** Implémentation mémoire pour les tests unitaires. */
+/** Implementation for unit tests */
 class InMemoryMediaStorage : MediaStorage {
     val objects = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 
