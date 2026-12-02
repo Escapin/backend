@@ -8,6 +8,14 @@ ktor:
     url: "r2dbc:postgresql://localhost:5432/escapin"
     user: "postgres"
     password: "mySecretPassword"
+  storage:
+    endpoint: "$ENDPOINT_URL_S3"
+    endpointIam: "$ENDPOINT_URL_IAM"
+    region: "$REGION"
+    bucket: "escapin-media"
+    accessKeyId: "$ACCESS_KEY_ID"
+    secretAccessKey: "$SECRET_ACCESS_KEY"
+    presignTtlSeconds: 900
 
 jwt:
   secret: "change-me"

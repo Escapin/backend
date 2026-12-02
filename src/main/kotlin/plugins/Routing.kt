@@ -2,6 +2,11 @@ package plugins
 
 import features.auth.AuthService
 import features.auth.authRoutes
+import features.media.ImageProcessor
+import features.media.MediaRepository
+import features.media.MediaService
+import features.media.mediaRoutes
+import features.media.startMediaCleanup
 import features.users.UserRepository
 import features.users.UserService
 import features.users.userRoutes
@@ -22,6 +27,13 @@ fun Application.configureRouting(database: R2dbcDatabase) {
         compromisedPasswordChecker = CompromisedPasswordChecker()
     )
 
+    val mediaService = MediaService(
+        repository = MediaRepository(database),
+        storage = configureMediaStorage(),
+        processor = ImageProcessor(),
+    )
+    startMediaCleanup(mediaService)
+
     routing {
         get("/") {
             call.respondText("Escapin API")
@@ -30,6 +42,7 @@ fun Application.configureRouting(database: R2dbcDatabase) {
         route("/api/v1") {
             authRoutes(authService)
             userRoutes(userService)
+            mediaRoutes(mediaService)
         }
     }
 }

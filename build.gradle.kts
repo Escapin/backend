@@ -38,6 +38,8 @@ dependencies {
     implementation(libs.exposed.java.time)
     implementation(libs.r2dbc.spi)
     implementation(libs.argon2)
+    implementation(libs.aws.sdk.s3)
+    implementation(libs.thumbnailator)
 
     testImplementation(kotlin("test"))
     testImplementation(ktorLibs.server.testHost)
