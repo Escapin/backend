@@ -2,6 +2,7 @@ import database.configureDatabase
 import io.ktor.server.application.*
 import io.ktor.server.netty.EngineMain
 import plugins.*
+import security.JwtService
 
 fun main(args: Array<String>) {
     EngineMain.main(args)
@@ -10,24 +11,13 @@ fun main(args: Array<String>) {
 fun Application.module() {
     configureMonitoring()
     val database = configureDatabase()
+    val httpClient = configureHttpClient()
+    val jwtService = JwtService.from(environment.config)
 
     configureSerialization()
     configureStatusPages()
-    configureSecurity()
+    configureSecurity(httpClient, jwtService)
     configureRateLimiting()
     configureHttp()
-    configureRouting(database)
+    configureRouting(database, httpClient, jwtService)
 }
-/*
-SI LA FONCTION fun Application.configureSecurity() DU FICHIER SECURITY.KT CHANGEAIT DE SIGNATURE
-fun Application.module() {
-    val config = environment.config
-    val jwtService = JwtService(
-        secret = config.property("jwt.secret").getString(),
-        issuer = config.property("jwt.issuer").getString(),
-        audience = config.property("jwt.audience").getString(),
-    )
-    configureSecurity(jwtService)
-}
-
- */

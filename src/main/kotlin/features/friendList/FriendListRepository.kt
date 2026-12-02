@@ -1,6 +1,6 @@
 package features.friendList
 
-import database.tables.ListeAmis
+import database.tables.Friendships
 import database.tables.Users
 import database.tables.Users.pseudo
 import kotlinx.coroutines.flow.map
@@ -29,24 +29,24 @@ class FriendListRepository(private val database : R2dbcDatabase) {
 
     //  sont-ils déjà amis (dans un sens ou dans l'autre) ?
     suspend fun areFriends(a: Long, b: Long): Boolean = suspendTransaction(database) {
-        ListeAmis.selectAll().where {
-            (((ListeAmis.idSender eq a) and (ListeAmis.idReceiver eq b)) or
-                    ((ListeAmis.idSender eq b) and (ListeAmis.idReceiver eq a))) and
-                    (ListeAmis.status eq "Accepte")
+        Friendships.selectAll().where {
+            (((Friendships.senderId eq a) and (Friendships.receiverId eq b)) or
+                    ((Friendships.senderId eq b) and (Friendships.receiverId eq a))) and
+                    (Friendships.status eq "accepted")
         }.limit(1).count() > 0
     }
     suspend fun getAllFriends(userId: Long): List<Friend> = suspendTransaction(database) {
         // 1. Les ids des amis (dans les deux sens)
-        val friendIds = ListeAmis
+        val friendIds = Friendships
             .selectAll()
             .where {
-                (ListeAmis.status eq "Accepte") and
-                        ((ListeAmis.idSender eq userId) or (ListeAmis.idReceiver eq userId))
+                (Friendships.status eq "accepted") and
+                        ((Friendships.senderId eq userId) or (Friendships.receiverId eq userId))
             }
             .map { row ->
-                val sender = row[ListeAmis.idSender].value
+                val sender = row[Friendships.senderId].value
                 //si l'id en argument est celui de l'ami alors on prend l'idFriend
-                if (sender == userId) row[ListeAmis.idReceiver].value else sender
+                if (sender == userId) row[Friendships.receiverId].value else sender
             }
             .toList()
 
@@ -73,9 +73,9 @@ class FriendListRepository(private val database : R2dbcDatabase) {
         //qui émit la demande d'ami
         // join = jointure , inner = garde seulement les lignes avec une correspondance
         // en associant idSender à idUser donc celui qui a envoyé la demande
-        ListeAmis.join(Users, JoinType.INNER, ListeAmis.idSender, Users.id)
+        Friendships.join(Users, JoinType.INNER, Friendships.senderId, Users.id)
             .select(Users.id, Users.pseudo, Users.name, Users.urlPhotoProfil)
-            .where { (ListeAmis.idReceiver eq idUser) and (ListeAmis.status eq "En_attente") }
+            .where { (Friendships.receiverId eq idUser) and (Friendships.status eq "pending") }
             .map {
                 Friend(                         // renvoie un objet Dto User
                     id = it[Users.id].value,
@@ -89,10 +89,10 @@ class FriendListRepository(private val database : R2dbcDatabase) {
 
     //supprimer un ami de la liste d'ami
     suspend fun removeFriend(idUser: Long, idFriend: Long): Boolean = suspendTransaction(database){
-        ListeAmis.deleteWhere {
-            (((idSender eq idUser) and (idReceiver eq idFriend)) or
-                    ((idSender eq idFriend) and (idReceiver eq idUser))) and
-                    (status eq "Accepte")
+        Friendships.deleteWhere {
+            (((senderId eq idUser) and (receiverId eq idFriend)) or
+                    ((senderId eq idFriend) and (receiverId eq idUser))) and
+                    (status eq "accepted")
         } > 0
     }
 
@@ -103,17 +103,17 @@ class FriendListRepository(private val database : R2dbcDatabase) {
        val friendRequestAlreadyReceived = getFriendRequests(idUser).any{ it.id == idFriend }
         //si la demande a deja ete envoyee alors on met a jour la table
         if(friendRequestAlreadyReceived){
-            ListeAmis.update({( ListeAmis.idSender eq idFriend) and (ListeAmis.idReceiver eq idUser) and (ListeAmis.status eq "En_attente")}){
-                it[ListeAmis.status] = "Accepte"
-                it[ListeAmis.friendship_start_at] = OffsetDateTime.now(ZoneOffset.UTC)
+            Friendships.update({( Friendships.senderId eq idFriend) and (Friendships.receiverId eq idUser) and (Friendships.status eq "pending")}){
+                it[Friendships.status] = "accepted"
+                it[Friendships.friendshipStartAt] = OffsetDateTime.now(ZoneOffset.UTC)
             }
             return@suspendTransaction FriendRequestOutcome.ACCEPTED
         }else{
             //si la aucune demande venant de l'autre utilisateur
-            ListeAmis.insert{
-                it[ListeAmis.idSender] = idUser
-                it[ListeAmis.idReceiver] = idFriend
-                it[ListeAmis.status] = "En_attente"
+            Friendships.insert{
+                it[Friendships.senderId] = idUser
+                it[Friendships.receiverId] = idFriend
+                it[Friendships.status] = "pending"
             }
 
             return@suspendTransaction FriendRequestOutcome.SENT
@@ -123,9 +123,9 @@ class FriendListRepository(private val database : R2dbcDatabase) {
 
     //accepter une demande d'ami
     suspend fun acceptFriendRequest(idUser: Long, idsender: Long):Boolean = suspendTransaction(database){
-        ListeAmis.update({( ListeAmis.idSender eq idsender) and (ListeAmis.idReceiver eq idUser) and (ListeAmis.status eq "En_attente")}){
-            it[ListeAmis.status] = "Accepte"
-            it[ListeAmis.friendship_start_at] = OffsetDateTime.now(ZoneOffset.UTC)
+        Friendships.update({( Friendships.senderId eq idsender) and (Friendships.receiverId eq idUser) and (Friendships.status eq "pending")}){
+            it[Friendships.status] = "accepted"
+            it[Friendships.friendshipStartAt] = OffsetDateTime.now(ZoneOffset.UTC)
         }>0
     }
 
@@ -133,8 +133,8 @@ class FriendListRepository(private val database : R2dbcDatabase) {
     // refuser une demande d'ami
     suspend fun refuseFriendRequest(idUser: Long, idSender: Long):Boolean = suspendTransaction(database){
         // lors d'un refus la ligne est supprimé , on ne notifie pas le refus
-        ListeAmis.deleteWhere {
-            (( (ListeAmis.idSender eq idSender) and (ListeAmis.idReceiver eq idUser) and (status eq "En_attente") ))
+        Friendships.deleteWhere {
+            (( (Friendships.senderId eq idSender) and (Friendships.receiverId eq idUser) and (status eq "pending") ))
         } > 0
     }
 
@@ -142,9 +142,9 @@ class FriendListRepository(private val database : R2dbcDatabase) {
     suspend fun getSentRequests(idUser:Long): List<Friend> = suspendTransaction(database){
         //identique à la méthode getFriendRequests sauf qu'ici on récupère les idReceiver car nous sommes
         // celui qui émet la demande
-        ListeAmis.join(Users, JoinType.INNER, ListeAmis.idReceiver, Users.id)
+        Friendships.join(Users, JoinType.INNER, Friendships.receiverId, Users.id)
             .select(Users.id, Users.pseudo, Users.name, Users.urlPhotoProfil)
-            .where { (ListeAmis.idSender eq idUser) and (ListeAmis.status eq "En_attente") }
+            .where { (Friendships.senderId eq idUser) and (Friendships.status eq "pending") }
             .map {
                 Friend(
                     id = it[Users.id].value,
@@ -157,8 +157,8 @@ class FriendListRepository(private val database : R2dbcDatabase) {
     //annuler une demande envoyée
     suspend fun cancelFriendRequest(idUser: Long, idReceiver: Long):Boolean = suspendTransaction(database){
         // ici l'utilisateur supprime sa demande
-        ListeAmis.deleteWhere {
-            (( (ListeAmis.idSender eq idUser) and (ListeAmis.idReceiver eq idReceiver) and (status eq "En_attente") ))
+        Friendships.deleteWhere {
+            (( (Friendships.senderId eq idUser) and (Friendships.receiverId eq idReceiver) and (status eq "pending") ))
         } > 0
     }
     // rechercher des utilisateurs par pseudo
@@ -184,4 +184,4 @@ class FriendListRepository(private val database : R2dbcDatabase) {
     }
 
 
-}
+}

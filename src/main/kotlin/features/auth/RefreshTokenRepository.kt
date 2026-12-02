@@ -18,14 +18,14 @@ import java.time.ZoneOffset
 
 class RefreshTokenRepository(private val database : R2dbcDatabase) {
     suspend fun insert(
-        idUser: Long,
+        userId: Long,
         tokenHash: String,
         deviceName: String?,
         expiresAt: OffsetDateTime
 
     ): Long = suspendTransaction(database) {
         val inserted = RefreshTokens.insert {
-            it[RefreshTokens.idUser] = idUser
+            it[RefreshTokens.userId] = userId
             it[RefreshTokens.tokenHash] = tokenHash
             it[RefreshTokens.deviceName] = deviceName
             it[RefreshTokens.expiresAt] = expiresAt
@@ -46,7 +46,7 @@ class RefreshTokenRepository(private val database : R2dbcDatabase) {
     // toRecord() ==> fonction d'extension
     private fun ResultRow.toRecord() = RefreshTokenRecord(
         id = this[RefreshTokens.id].value,
-        userId = this[RefreshTokens.idUser].value,
+        userId = this[RefreshTokens.userId].value,
         deviceName = this[RefreshTokens.deviceName],
         expiresAt = this[RefreshTokens.expiresAt],
         revokedAt = this[RefreshTokens.revokedAt],

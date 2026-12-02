@@ -1,66 +1,89 @@
 package features.auth
 
+import common.ApiException
 import common.UnauthorizedException
+import database.isUniqueViolation
+import database.tables.ProviderType
 import features.users.UserRepository
-import security.JwtService
+import io.ktor.http.*
 import security.PasswordHasher
+import kotlin.random.Random
 
-class AuthService(private val userRepository: UserRepository,
-                  private val passwordHasher: PasswordHasher ,   // ce que vous trouvez
-                  private val refreshTokenService: RefreshTokenService,
-                  private val jwtService: JwtService,
-                  private val repository: RefreshTokenRepository) {
-
-    suspend fun register(request: RegisterRequest): RegisterResponse {
-        // TODO: valider les champs (pseudo, email, mot de passe, cguAccepted)
-        // TODO: vérifier que le pseudo et l'email ne sont pas déjà pris
-        // TODO: hasher le mot de passe
-        // TODO: créer l'utilisateur via userRepository
-        TODO("register not implemented")
-    }
-
-    suspend fun login(request : LoginRequest): TokenResponse {
-       val userCred =  userRepository.findCredentialsByEmail(request.email)
-
-        //test
-        if(userCred == null || userCred.passwordHash == null  ){
-            throw UnauthorizedException("INVALID_CREDENTIALS", "Email ou mot de passe incorrect")
+class AuthService(
+    private val userRepository: UserRepository,
+    private val passwordHasher: PasswordHasher,
+    private val githubClient: GithubClient,
+    private val tokenIssuer: TokenIssuer,
+    private val refreshTokenService: RefreshTokenService,
+) {
+    /** Retourne l'id de l'utilisateur Escapin lié à ce compte GitHub (créé au besoin). */
+    suspend fun loginWithGithub(githubAccessToken: String): Long {
+        val gh = try {
+            githubClient.fetchUser(githubAccessToken)
+        } catch (_: GithubUnavailableException) {
+            throw ApiException(HttpStatusCode.BadGateway, "github_unavailable", "GitHub is unavailable.")
         }
-        if (!passwordHasher.verify(request.password, userCred.passwordHash)) {
-            throw UnauthorizedException("INVALID_CREDENTIALS", "Email ou mot de passe incorrect")
+        val uid = gh.id.toString()
+
+        return userRepository.findIdByProvider(ProviderType.GITHUB, uid)
+            ?: createGithubUser(gh, uid, githubAccessToken)
+    }
+
+    private suspend fun createGithubUser(gh: GithubUser, uid: String, accessToken: String): Long {
+        var email = (gh.email ?: githubClient.fetchPrimaryEmail(accessToken))?.trim()?.lowercase()
+        if (email != null && userRepository.existsByEmail(email)) email = null
+
+        val base = toPseudo(gh.login)
+        for (attempt in 0 until 5) {
+            val pseudo = if (attempt == 0) base else suffixed(base)
+            if (attempt == 0 && userRepository.existsByPseudo(pseudo)) continue
+
+            try {
+                return userRepository.createFromProvider(
+                    provider = ProviderType.GITHUB,
+                    providerUid = uid,
+                    pseudo = pseudo,
+                    email = email,
+                    name = gh.name?.take(50),
+                )
+            } catch (e: Exception) {
+                if (!e.isUniqueViolation()) throw e
+                userRepository.findIdByProvider(ProviderType.GITHUB, uid)?.let { return it }
+            }
+        }
+        throw ApiException(HttpStatusCode.Conflict, "pseudo_unavailable", "Could not generate a unique pseudo.")
+    }
+
+    private fun toPseudo(login: String): String {
+        var p = login.lowercase().replace(Regex("[^a-z0-9_.]"), "_").take(25)
+        if (p.length < 3) p = p.padEnd(3, '_')
+        if (p in RESERVED) p += "_"
+        return p
+    }
+
+    private fun suffixed(base: String) = base.take(25) + "_" + Random.nextInt(1000, 9999)
+
+    private companion object {
+        val RESERVED = setOf("admin", "administrator", "root", "support", "system", "moderator", "escapin", "null", "undefined")
+    }
+
+    suspend fun login(request: LoginRequest): TokenResponse {
+        val userCred = userRepository.findCredentialsByEmail(request.email)
+
+        // Même erreur dans les deux cas : ne révèle pas si l'e-mail existe
+        if (userCred == null || userCred.passwordHash == null ||
+            !passwordHasher.verify(request.password, userCred.passwordHash)
+        ) {
+            throw UnauthorizedException("invalid_credentials", "Incorrect email or password.")
         }
 
-        //donne un IssuedRefreshToken
-        val issued =  refreshTokenService.create(userCred.id , request.deviceName)
-
-        val accessToken = jwtService.generateAccessToken(userCred.id, issued.sessionId)
-
-        return TokenResponse(
-            accessToken = accessToken,
-            refreshToken = issued.rawToken,
-            expiresIn = jwtService.accessTokenLifetime.seconds, // 15 min
-        )
+        return tokenIssuer.open(userCred.id, request.deviceName)
     }
 
-    suspend fun refresh(request: RefreshRequest): TokenResponse {
-        // de la requête on extrait le refresh token envoyé
-        // il est analysé dans rotate pour vérifier s'il est encore valable
+    suspend fun refresh(request: RefreshRequest): TokenResponse = tokenIssuer.refresh(request.refreshToken)
 
-        val issuedRefreshToken =refreshTokenService.rotate(request.refreshToken)
-        //si le refresh token est encore valable alors il est utilisé par le jwtService pour générer avec l'id user et l'id de la session µ
-        // un nouvel accessToken de (15m)
-        val accessToken = jwtService.generateAccessToken(issuedRefreshToken.userId, issuedRefreshToken.sessionId)
-        return TokenResponse(
-            accessToken = accessToken,
-            refreshToken = issuedRefreshToken.rawToken,
-            expiresIn = jwtService.accessTokenLifetime.seconds,
-        )
-    }
-
+    /** Idempotent : révoquer une session déjà révoquée ne fait rien. */
     suspend fun logout(sessionId: Long) {
-        // si elle renvoie false ou true le résultat est bon
-        // soit la session est déjà révoqué , soit elle vient de l'être
         refreshTokenService.revokeSession(sessionId)
-
     }
 }

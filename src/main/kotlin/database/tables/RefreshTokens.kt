@@ -1,14 +1,13 @@
 package database.tables
 
-
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 import org.jetbrains.exposed.v1.javatime.CurrentTimestampWithTimeZone
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 
-object RefreshTokens : LongIdTable("refreshtokens"){
-    // si l'utilisateur est supp alors le jeton aussi
-    val idUser = reference("id_user", Users,onDelete= ReferenceOption.CASCADE)
+object RefreshTokens : LongIdTable("refresh_token") {
+    // Si l'utilisateur est supprimé, ses jetons le sont aussi
+    val userId = reference("user_id", Users, onDelete = ReferenceOption.CASCADE)
     val tokenHash = text("token_hash").uniqueIndex()
     val deviceName = text("device_name").nullable()
     val expiresAt = timestampWithTimeZone("expires_at")

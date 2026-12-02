@@ -4,7 +4,7 @@ import database.tables.MediaKind
 import database.tables.Medias
 import database.tables.PinMedias
 import database.tables.Users
-import database.tables.Voyages
+import database.tables.Trips
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
@@ -102,7 +102,7 @@ class MediaRepository(private val database: R2dbcDatabase) {
                 (Medias.createdAt less cutoff) and
                     notExists(
                         PinMedias.selectAll().where {
-                            PinMedias.idMedia eq Medias.id
+                            PinMedias.mediaId eq Medias.id
                         }
                     ) and
                     notExists(
@@ -111,8 +111,8 @@ class MediaRepository(private val database: R2dbcDatabase) {
                         }
                     ) and
                     notExists(
-                        Voyages.selectAll().where {
-                            Medias.id eq Voyages.idImageCover
+                        Trips.selectAll().where {
+                            Medias.id eq Trips.coverMediaId
                         }
                     )
             }

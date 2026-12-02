@@ -1,6 +1,6 @@
 package database.tables
 
-enum class Visibilite(val db: String) {
+enum class Visibility(val db: String) {
     FRIENDS("friends"),
     PRIVATE("private"),
     PUBLIC("public");

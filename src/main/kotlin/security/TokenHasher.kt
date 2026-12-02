@@ -4,30 +4,26 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 
-
-
+/** Jetons opaques (refresh token, code de login) : générés aléatoirement, stockés uniquement hashés. */
 class TokenHasher {
+    private val secureRandom = SecureRandom()
 
-    private val secureRandom = SecureRandom();
-    private val TOKEN_SIZE_BYTES = 32;
-    fun generate():String{
-
-       val randomBytes = ByteArray(TOKEN_SIZE_BYTES);
-        //Générateur cryptographique, imprévisible contrairement à Random. Une seule instance, réutilisée.
-        secureRandom.nextBytes(randomBytes);
-
-        //32 octets aléatoires. Encodés en Base64 URL-safe pour passer sans souci dans une URL ou un header.
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
+    /** 32 octets aléatoires (256 bits), en Base64 URL-safe pour passer sans souci dans un header ou une URL. */
+    fun generate(): String {
+        val bytes = ByteArray(TOKEN_SIZE_BYTES)
+        secureRandom.nextBytes(bytes)
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
     }
 
-    fun hash(token : String ):String{
-
-        require(token.isNotEmpty()){"token can't be empty"}
-        // SHA-256 suffit ici car le jeton est long, contrairement à un mot de passe.
-        // Hash déterministe : le même jeton donne toujours le même hash, ce qui permet de le retrouver en base.
-        val objDigest= MessageDigest.getInstance("SHA-256")
-        val hashBytes =objDigest.digest(token.toByteArray(Charsets.UTF_8));
-        return Base64.getUrlEncoder().encodeToString(hashBytes)
+    // SHA-256 suffit : le jeton est long et aléatoire, contrairement à un mot de passe (pas de brute force possible).
+    // Déterministe : le même jeton donne toujours le même hash, ce qui permet de le retrouver en base.
+    fun hash(token: String): String {
+        require(token.isNotEmpty()) { "token can't be empty" }
+        val digest = MessageDigest.getInstance("SHA-256").digest(token.toByteArray(Charsets.UTF_8))
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
     }
 
+    private companion object {
+        const val TOKEN_SIZE_BYTES = 32
+    }
 }

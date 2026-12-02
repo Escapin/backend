@@ -1,61 +1,75 @@
 package plugins
 
-import com.auth0.jwt.JWT
-import com.auth0.jwt.algorithms.Algorithm
-import common.UnauthorizedException
+import common.ProblemDetail
+import common.respondProblem
+import io.ktor.client.*
+import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
 import io.ktor.server.auth.jwt.*
+import io.ktor.server.response.*
+import io.ktor.util.StatelessHmacNonceManager
 import security.JwtService
+import security.UserPrincipal
 
-fun Application.configureSecurity() {
+/** Nom du provider à mettre autour de toute route qui exige un utilisateur connecté. */
+const val AUTH_JWT = "auth-jwt"
+
+fun Application.configureSecurity(httpClient: HttpClient, jwtService: JwtService) {
     val config = environment.config
     val secret = config.property("jwt.secret").getString()
-    val issuer = config.property("jwt.issuer").getString()
-    val audience = config.property("jwt.audience").getString()
-    val jwtRealm = config.property("jwt.realm").getString()
+    val githubClientId = config.property("OAuth2.github.client-id").getString()
+    val githubClientSecret = config.property("OAuth2.github.client-secret").getString()
+    val githubRedirectUri = config.property("OAuth2.github.redirect-uri").getString()
 
     authentication {
-        jwt("auth-jwt") {
-            realm = jwtRealm
-            verifier(
-                JWT.require(Algorithm.HMAC256(secret))
-                    .withAudience(audience)
-                    .withIssuer(issuer)
-                    .build()
+        accessToken(config.property("jwt.realm").getString(), jwtService)
+
+        oauth("github") {
+            urlProvider = { githubRedirectUri }
+            providerLookup = {
+                OAuthServerSettings.OAuth2ServerSettings(
+                    name = "github",
+                    authorizeUrl = "https://github.com/login/oauth/authorize",
+                    accessTokenUrl = "https://github.com/login/oauth/access_token",
+                    clientId = githubClientId,
+                    clientSecret = githubClientSecret,
+                    defaultScopes = listOf("read:user", "user:email"),
+                    requestMethod = HttpMethod.Post,
+                    nonceManager = StatelessHmacNonceManager(secret.toByteArray(), timeoutMillis = 600_000),
+                )
+            }
+            client = httpClient
+        }
+    }
+}
+
+/**
+ * Access token valide = signature + issuer + audience + expiration (JwtService.verifier) + claims `sub` et `sid`.
+ * `sid` = id de la session (le refresh token en cours) : il sert au logout.
+ */
+fun AuthenticationConfig.accessToken(jwtRealm: String, jwtService: JwtService) {
+    jwt(AUTH_JWT) {
+        realm = jwtRealm
+        verifier(jwtService.verifier)
+
+        validate { credential ->
+            val userId = credential.payload.subject?.toLongOrNull() ?: return@validate null
+            val sessionId = credential.payload.getClaim(JwtService.SESSION_CLAIM).asLong() ?: return@validate null
+            UserPrincipal(userId, sessionId)
+        }
+
+        // Absent, expiré ou falsifié : même réponse. Le client tente un refresh, sinon reconnexion.
+        challenge { _, _ ->
+            call.response.header(HttpHeaders.WWWAuthenticate, "Bearer realm=\"$jwtRealm\", error=\"invalid_token\"")
+            call.respondProblem(
+                ProblemDetail(
+                    title = HttpStatusCode.Unauthorized.description,
+                    status = HttpStatusCode.Unauthorized.value,
+                    detail = "The access token is missing, invalid or expired.",
+                    code = "invalid_access_token",
+                )
             )
-            validate { credential ->
-                if (credential.payload.audience.contains(audience)) JWTPrincipal(credential.payload) else null
-            }
-            challenge { _, _ ->
-                throw UnauthorizedException("INVALID_ACCESS_TOKEN", "Session expirée ou invalide")
-            }
         }
     }
 }
-/*
-fun Application.configureSecurity(jwtService: JwtService) {
-    val jwtRealm = environment.config.property("jwt.realm").getString()
-
-    authentication {
-        jwt("auth-jwt") {
-            realm = jwtRealm
-            verifier(jwtService.verifier)
-
-            validate { credential ->
-                val userId = credential.payload.subject
-                val sessionId = credential.payload.getClaim("sid").asLong()
-                if (userId != null && sessionId != null) {
-                    JWTPrincipal(credential.payload)
-                } else {
-                    null
-                }
-            }
-
-            challenge { _, _ ->
-                throw UnauthorizedException("INVALID_ACCESS_TOKEN", "Session expirée ou invalide")
-            }
-        }
-    }
-}
-*/

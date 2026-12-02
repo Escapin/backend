@@ -9,6 +9,7 @@ object RateLimits {
     val PSEUDO_CHECK = RateLimitName("pseudo-check")
     val MEDIA_UPLOAD = RateLimitName("media-upload")
     val LOGIN = RateLimitName("login")
+    val OAUTH = RateLimitName("oauth")
     val REFRESH = RateLimitName("refresh")
     val FRIEND_REQUEST_SEND = RateLimitName("friend-request-send")
     val FRIEND_SEARCH = RateLimitName("friend-search")
@@ -37,18 +38,24 @@ fun Application.configureRateLimiting() {
             rateLimiter(limit = 5, refillPeriod = 1.minutes)
         }
 
-        register(RateLimits.REFRESH){
+        register(RateLimits.OAUTH) {
             rateLimiter(limit = 20, refillPeriod = 1.minutes)
         }
-        register(RateLimits.FRIEND_REQUEST_SEND){
-            rateLimiter(limit = 20, refillPeriod = 60.minutes)
-        }
-        register(RateLimits.FRIEND_SEARCH){
-            rateLimiter(limit = 30, refillPeriod = 1.minutes)
-        }
-        register(RateLimits.FRIEND_ACTIONS){
-            rateLimiter(limit = 60, refillPeriod = 1.minutes)
+
+        register(RateLimits.REFRESH) {
+            rateLimiter(limit = 20, refillPeriod = 1.minutes)
         }
 
+        register(RateLimits.FRIEND_REQUEST_SEND) {
+            rateLimiter(limit = 20, refillPeriod = 60.minutes)
+        }
+
+        register(RateLimits.FRIEND_SEARCH) {
+            rateLimiter(limit = 30, refillPeriod = 1.minutes)
+        }
+
+        register(RateLimits.FRIEND_ACTIONS) {
+            rateLimiter(limit = 60, refillPeriod = 1.minutes)
+        }
     }
 }

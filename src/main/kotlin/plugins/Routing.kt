@@ -1,21 +1,27 @@
 package plugins
 
 import features.auth.AuthService
+import features.auth.GithubClient
+import features.auth.GoogleAuthService
+import features.auth.JwksGoogleTokenVerifier
+import features.auth.LoginCodeStore
 import features.auth.RefreshTokenRepository
 import features.auth.RefreshTokenService
+import features.auth.TokenIssuer
 import features.auth.authRoutes
 import features.auth.sessionRoutes
+import features.friendList.FriendListRepository
+import features.friendList.FriendListRoutes
+import features.friendList.FriendListService
 import features.media.ImageProcessor
 import features.media.MediaRepository
 import features.media.MediaService
 import features.media.mediaRoutes
 import features.media.startMediaCleanup
-import features.friendList.FriendListRepository
-import features.friendList.FriendListRoutes
-import features.friendList.FriendListService
 import features.users.UserRepository
 import features.users.UserService
 import features.users.userRoutes
+import io.ktor.client.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -25,38 +31,34 @@ import security.JwtService
 import security.PasswordHasher
 import security.TokenHasher
 
-fun Application.configureRouting(database: R2dbcDatabase) {
-    val config = environment.config
+fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient, jwtService: JwtService) {
     val userRepository = UserRepository(database)
-    val repository = RefreshTokenRepository(database)
     val passwordHasher = PasswordHasher()
-    val friendListRepository = FriendListRepository(database)
 
-    val jwtService = JwtService(
-        secret = config.property("jwt.secret").getString(),
-        issuer = config.property("jwt.issuer").getString(),
-        audience = config.property("jwt.audience").getString(),
-    )
     val refreshTokenService = RefreshTokenService(
-        repository = RefreshTokenRepository(database),  // ← adaptez aux vrais noms
         tokenHasher = TokenHasher(),
+        repository = RefreshTokenRepository(database),
     )
+    val tokenIssuer = TokenIssuer(refreshTokenService, jwtService)
 
     val authService = AuthService(
         userRepository = userRepository,
         passwordHasher = passwordHasher,
+        githubClient = GithubClient(httpClient),
+        tokenIssuer = tokenIssuer,
         refreshTokenService = refreshTokenService,
-        jwtService = jwtService,
-        repository = repository,
+    )
+    val googleAuthService = GoogleAuthService(
+        userRepository = userRepository,
+        tokenVerifier = JwksGoogleTokenVerifier(environment.config.property("OAuth2.google.web-client-id").getString()),
+        tokenIssuer = tokenIssuer,
     )
     val userService = UserService(
         userRepository = userRepository,
         passwordHasher = passwordHasher,
-        compromisedPasswordChecker = CompromisedPasswordChecker()
+        compromisedPasswordChecker = CompromisedPasswordChecker(),
     )
-    val friendListService = FriendListService(
-        friendListRepository
-    )
+    val friendListService = FriendListService(FriendListRepository(database))
 
     val mediaService = MediaService(
         repository = MediaRepository(database),
@@ -65,18 +67,18 @@ fun Application.configureRouting(database: R2dbcDatabase) {
     )
     startMediaCleanup(mediaService)
 
+    val appRedirectUri = environment.config.property("OAuth2.github.app-redirect").getString()
+
     routing {
         get("/") {
             call.respondText("Escapin API")
         }
-
         route("/api/v1") {
-            authRoutes(authService)
-            sessionRoutes(authService)   //route vers SessionRoutes
-            userRoutes(userService)      // route vers UserRoute
-            FriendListRoutes(friendListService)     // route vers FriendlistRoute
+            authRoutes(authService, googleAuthService, tokenIssuer, LoginCodeStore(), appRedirectUri)
+            sessionRoutes(authService)
+            userRoutes(userService)
+            FriendListRoutes(friendListService)
             mediaRoutes(mediaService)
         }
     }
 }
-
