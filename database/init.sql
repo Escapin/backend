@@ -94,12 +94,13 @@ CREATE TABLE pin_media (
 CREATE INDEX pin_media_pin_position_idx ON pin_media (id_pin, position);
 
 CREATE TABLE liste_amis (
-    id_user BIGINT NOT NULL REFERENCES users(id),
-    id_friend BIGINT NOT NULL REFERENCES users(id),
-    status varchar(8) NOT NULL CHECK (status IN ('Accepter', 'Refuser')),
-    created_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (id_user, id_friend),
-    CHECK (id_user <> id_friend)
+    id_sender BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    id_receiver BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status varchar(20) NOT NULL DEFAULT 'En_attente'
+                CHECK (status IN ('En_attente', 'Accepte')),
+    friendship_start_at  timestamptz ,
+    PRIMARY KEY (id_sender, id_receiver),
+    CHECK (id_sender <> id_receiver)
 );
 
 CREATE TABLE pin_participant (

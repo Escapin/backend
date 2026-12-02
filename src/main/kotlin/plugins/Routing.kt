@@ -10,6 +10,9 @@ import features.media.MediaRepository
 import features.media.MediaService
 import features.media.mediaRoutes
 import features.media.startMediaCleanup
+import features.friendList.FriendListRepository
+import features.friendList.FriendListRoutes
+import features.friendList.FriendListService
 import features.users.UserRepository
 import features.users.UserService
 import features.users.userRoutes
@@ -27,6 +30,7 @@ fun Application.configureRouting(database: R2dbcDatabase) {
     val userRepository = UserRepository(database)
     val repository = RefreshTokenRepository(database)
     val passwordHasher = PasswordHasher()
+    val friendListRepository = FriendListRepository(database)
 
     val jwtService = JwtService(
         secret = config.property("jwt.secret").getString(),
@@ -50,6 +54,9 @@ fun Application.configureRouting(database: R2dbcDatabase) {
         passwordHasher = passwordHasher,
         compromisedPasswordChecker = CompromisedPasswordChecker()
     )
+    val friendListService = FriendListService(
+        friendListRepository
+    )
 
     val mediaService = MediaService(
         repository = MediaRepository(database),
@@ -67,6 +74,7 @@ fun Application.configureRouting(database: R2dbcDatabase) {
             authRoutes(authService)
             sessionRoutes(authService)   //route vers SessionRoutes
             userRoutes(userService)      // route vers UserRoute
+            FriendListRoutes(friendListService)     // route vers FriendlistRoute
             mediaRoutes(mediaService)
         }
     }

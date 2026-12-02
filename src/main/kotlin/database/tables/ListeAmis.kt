@@ -4,10 +4,10 @@ import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 
 object ListeAmis : Table("liste_amis") {
-    val idUser = reference("id_user", Users)
-    val idFriend = reference("id_friend", Users)
+    val idSender = reference("id_sender", Users)
+    val idReceiver = reference("id_receiver", Users)
     val status = varchar("status", 8)
-    val createdAt = timestampWithTimeZone("created_at").databaseGenerated()
+    val friendship_start_at = timestampWithTimeZone("friendship_start_at").databaseGenerated().nullable()
 
-    override val primaryKey = PrimaryKey(idUser, idFriend)
+    override val primaryKey = PrimaryKey(idSender, idReceiver)
 }
