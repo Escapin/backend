@@ -1,4 +1,4 @@
-package features.auth
+package features.auth.session
 
 import security.TokenHasher
 import java.time.Clock

@@ -4,6 +4,13 @@ import com.auth0.jwt.JWT
 import common.ApiException
 import common.ValidationException
 import database.tables.ProviderType
+import features.auth.google.GoogleAuthService
+import features.auth.google.GoogleIdentity
+import features.auth.google.GoogleTokenVerifier
+import features.auth.google.GoogleUnavailableException
+import features.auth.token.RefreshTokenRepository
+import features.auth.token.RefreshTokenService
+import features.auth.token.TokenIssuer
 import features.users.UserRepository
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
@@ -19,7 +26,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /**
  * Tests d'intégration sur une vraie base PostgreSQL (schéma de database/init.sql).
@@ -48,7 +54,10 @@ class GoogleAuthServiceTest {
 
         val database = R2dbcDatabase.connect(url = url!!)
         userRepository = UserRepository(database)
-        tokenIssuer = TokenIssuer(RefreshTokenService(TokenHasher(), RefreshTokenRepository(database)), JwtService(SECRET, "test-issuer", "test-audience"))
+        tokenIssuer = TokenIssuer(
+            RefreshTokenService(TokenHasher(), RefreshTokenRepository(database)),
+            JwtService(SECRET, "test-issuer", "test-audience")
+        )
         service = GoogleAuthService(userRepository, verifier, tokenIssuer)
     }
 

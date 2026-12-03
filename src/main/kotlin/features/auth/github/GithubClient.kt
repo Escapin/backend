@@ -1,4 +1,4 @@
-package features.auth
+package features.auth.github
 
 import io.ktor.client.*
 import io.ktor.client.call.*

@@ -4,6 +4,13 @@ import com.auth0.jwk.JwkProvider
 import com.auth0.jwk.NetworkException
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
+import features.auth.google.GoogleAuthService
+import features.auth.google.GoogleIdentity
+import features.auth.google.GoogleTokenVerifier
+import features.auth.google.JwksGoogleTokenVerifier
+import features.auth.token.RefreshTokenRepository
+import features.auth.token.RefreshTokenService
+import features.auth.token.TokenIssuer
 import features.users.UserRepository
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -32,9 +39,13 @@ class GoogleAuthRouteErrorsTest {
     // Port 1 : connexion refusée immédiatement, comme quand database_dev est éteint.
     private val database = R2dbcDatabase.connect(url = "r2dbc:postgresql://u:p@localhost:1/escapin")
     private val unreachableDatabase = UserRepository(database)
-    private val sessions = TokenIssuer(RefreshTokenService(TokenHasher(), RefreshTokenRepository(database)), JwtService("x".repeat(32), "test", "test"))
+    private val sessions = TokenIssuer(
+        RefreshTokenService(TokenHasher(), RefreshTokenRepository(database)),
+        JwtService("x".repeat(32), "test", "test")
+    )
 
-    private val validIdentity = GoogleTokenVerifier { GoogleIdentity("109876543210", "jean@gmail.com", "Jean", null, null) }
+    private val validIdentity =
+        GoogleTokenVerifier { GoogleIdentity("109876543210", "jean@gmail.com", "Jean", null, null) }
 
     @Test
     fun `valid google token with the database down is a 503, not a 500`() =

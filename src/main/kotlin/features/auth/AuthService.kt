@@ -4,6 +4,11 @@ import common.ApiException
 import common.UnauthorizedException
 import database.isUniqueViolation
 import database.tables.ProviderType
+import features.auth.github.GithubClient
+import features.auth.github.GithubUnavailableException
+import features.auth.github.GithubUser
+import features.auth.token.RefreshTokenService
+import features.auth.token.TokenIssuer
 import features.users.UserRepository
 import io.ktor.http.*
 import security.PasswordHasher

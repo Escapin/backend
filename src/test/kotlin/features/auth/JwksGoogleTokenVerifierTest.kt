@@ -6,6 +6,9 @@ import com.auth0.jwk.NetworkException
 import com.auth0.jwk.SigningKeyNotFoundException
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
+import features.auth.google.GoogleIdentity
+import features.auth.google.GoogleUnavailableException
+import features.auth.google.JwksGoogleTokenVerifier
 import kotlinx.coroutines.runBlocking
 import java.math.BigInteger
 import java.security.KeyPair

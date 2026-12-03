@@ -1,4 +1,4 @@
-package features.auth
+package features.auth.token
 
 import database.tables.RefreshTokens
 import kotlinx.coroutines.flow.singleOrNull
@@ -9,7 +9,6 @@ import org.jetbrains.exposed.v1.core.isNull
 
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import org.jetbrains.exposed.v1.r2dbc.insert
-import org.jetbrains.exposed.v1.r2dbc.select
 import org.jetbrains.exposed.v1.r2dbc.selectAll
 import org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
 import org.jetbrains.exposed.v1.r2dbc.update
