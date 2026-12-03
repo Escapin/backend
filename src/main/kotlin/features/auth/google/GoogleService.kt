@@ -18,7 +18,7 @@ import io.ktor.http.*
  * Connexion Google : l'app envoie un ID token, on ouvre une session Escapin (access + refresh token).
  * Compte inconnu → `registration_required`, puis l'app rappelle avec pseudo + CGU.
  */
-class GoogleAuthService(
+class GoogleService(
     private val userRepository: UserRepository,
     private val tokenVerifier: GoogleTokenVerifier,
     private val tokenIssuer: TokenIssuer,

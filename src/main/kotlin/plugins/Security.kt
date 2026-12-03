@@ -12,8 +12,8 @@ import io.ktor.util.StatelessHmacNonceManager
 import security.JwtService
 import security.UserPrincipal
 
-/** Nom du provider à mettre autour de toute route qui exige un utilisateur connecté. */
 const val AUTH_JWT = "auth-jwt"
+const val AUTH_GITHUB = "github"
 
 fun Application.configureSecurity(httpClient: HttpClient, jwtService: JwtService) {
     val config = environment.config
@@ -23,9 +23,31 @@ fun Application.configureSecurity(httpClient: HttpClient, jwtService: JwtService
     val githubRedirectUri = config.property("OAuth2.github.redirect-uri").getString()
 
     authentication {
-        accessToken(config.property("jwt.realm").getString(), jwtService)
+        jwt(AUTH_JWT) {
+            val realm = config.property("jwt.realm").getString()
+            verifier(jwtService.verifier)
 
-        oauth("github") {
+            validate { credential ->
+                val userId = credential.payload.subject?.toLongOrNull() ?: return@validate null
+                val sessionId = credential.payload.getClaim(JwtService.SESSION_CLAIM).asLong() ?: return@validate null
+                UserPrincipal(userId, sessionId)
+            }
+
+            // Absent, expiré ou falsifié : même réponse. Le client tente un refresh, sinon reconnexion.
+            challenge { _, _ ->
+                call.response.header(HttpHeaders.WWWAuthenticate, "Bearer realm=\"$realm\", error=\"invalid_token\"")
+                call.respondProblem(
+                    ProblemDetail(
+                        title = HttpStatusCode.Unauthorized.description,
+                        status = HttpStatusCode.Unauthorized.value,
+                        detail = "The access token is missing, invalid or expired.",
+                        code = "invalid_access_token",
+                    )
+                )
+            }
+        }
+
+        oauth(AUTH_GITHUB) {
             urlProvider = { githubRedirectUri }
             providerLookup = {
                 OAuthServerSettings.OAuth2ServerSettings(
@@ -40,36 +62,6 @@ fun Application.configureSecurity(httpClient: HttpClient, jwtService: JwtService
                 )
             }
             client = httpClient
-        }
-    }
-}
-
-/**
- * Access token valide = signature + issuer + audience + expiration (JwtService.verifier) + claims `sub` et `sid`.
- * `sid` = id de la session (le refresh token en cours) : il sert au logout.
- */
-fun AuthenticationConfig.accessToken(jwtRealm: String, jwtService: JwtService) {
-    jwt(AUTH_JWT) {
-        realm = jwtRealm
-        verifier(jwtService.verifier)
-
-        validate { credential ->
-            val userId = credential.payload.subject?.toLongOrNull() ?: return@validate null
-            val sessionId = credential.payload.getClaim(JwtService.SESSION_CLAIM).asLong() ?: return@validate null
-            UserPrincipal(userId, sessionId)
-        }
-
-        // Absent, expiré ou falsifié : même réponse. Le client tente un refresh, sinon reconnexion.
-        challenge { _, _ ->
-            call.response.header(HttpHeaders.WWWAuthenticate, "Bearer realm=\"$jwtRealm\", error=\"invalid_token\"")
-            call.respondProblem(
-                ProblemDetail(
-                    title = HttpStatusCode.Unauthorized.description,
-                    status = HttpStatusCode.Unauthorized.value,
-                    detail = "The access token is missing, invalid or expired.",
-                    code = "invalid_access_token",
-                )
-            )
         }
     }
 }

@@ -1,15 +1,14 @@
 package plugins
 
-import features.auth.AuthService
+import features.auth.session.SessionService
 import features.auth.github.GithubClient
-import features.auth.google.GoogleAuthService
+import features.auth.google.GoogleService
 import features.auth.google.JwksGoogleTokenVerifier
-import features.auth.session.LoginCodeStore
 import features.auth.token.RefreshTokenRepository
 import features.auth.token.RefreshTokenService
 import features.auth.token.TokenIssuer
 import features.auth.authRoutes
-import features.auth.session.sessionRoutes
+import features.auth.github.GithubService
 import features.friendList.FriendListRepository
 import features.friendList.FriendListRoutes
 import features.friendList.FriendListService
@@ -41,17 +40,20 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
     )
     val tokenIssuer = TokenIssuer(refreshTokenService, jwtService)
 
-    val authService = AuthService(
+    val sessionService = SessionService(
         userRepository = userRepository,
         passwordHasher = passwordHasher,
-        githubClient = GithubClient(httpClient),
         tokenIssuer = tokenIssuer,
         refreshTokenService = refreshTokenService,
     )
-    val googleAuthService = GoogleAuthService(
+    val googleService = GoogleService(
         userRepository = userRepository,
         tokenVerifier = JwksGoogleTokenVerifier(environment.config.property("OAuth2.google.web-client-id").getString()),
         tokenIssuer = tokenIssuer,
+    )
+    val githubService = GithubService(
+        githubClient = GithubClient(httpClient),
+        userRepository = userRepository,
     )
     val userService = UserService(
         userRepository = userRepository,
@@ -74,8 +76,7 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
             call.respondText("Escapin API")
         }
         route("/api/v1") {
-            authRoutes(authService, googleAuthService, tokenIssuer, LoginCodeStore(), appRedirectUri)
-            sessionRoutes(authService)
+            authRoutes(googleService, githubService, tokenIssuer, appRedirectUri, sessionService)
             userRoutes(userService)
             FriendListRoutes(friendListService)
             mediaRoutes(mediaService)
