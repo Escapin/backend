@@ -1,4 +1,4 @@
-package features.auth
+package features.auth.google
 
 import common.ApiException
 import common.ConflictException
@@ -6,6 +6,9 @@ import common.FieldError
 import common.ValidationException
 import database.isUniqueViolation
 import database.tables.ProviderType
+import features.auth.AuthResponse
+import features.auth.GoogleAuthRequest
+import features.auth.token.TokenIssuer
 import features.users.UserRepository
 import features.users.UserResponse
 import features.users.validators.RegisterValidator

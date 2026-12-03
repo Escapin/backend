@@ -1,4 +1,4 @@
-package features.auth
+package features.auth.token
 
 
 import common.UnauthorizedException

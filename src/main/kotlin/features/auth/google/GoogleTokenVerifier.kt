@@ -1,4 +1,4 @@
-package features.auth
+package features.auth.google
 
 import com.auth0.jwk.JwkException
 import com.auth0.jwk.JwkProvider

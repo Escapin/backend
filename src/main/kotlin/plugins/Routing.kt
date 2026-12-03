@@ -1,15 +1,15 @@
 package plugins
 
 import features.auth.AuthService
-import features.auth.GithubClient
-import features.auth.GoogleAuthService
-import features.auth.JwksGoogleTokenVerifier
-import features.auth.LoginCodeStore
-import features.auth.RefreshTokenRepository
-import features.auth.RefreshTokenService
-import features.auth.TokenIssuer
+import features.auth.github.GithubClient
+import features.auth.google.GoogleAuthService
+import features.auth.google.JwksGoogleTokenVerifier
+import features.auth.session.LoginCodeStore
+import features.auth.token.RefreshTokenRepository
+import features.auth.token.RefreshTokenService
+import features.auth.token.TokenIssuer
 import features.auth.authRoutes
-import features.auth.sessionRoutes
+import features.auth.session.sessionRoutes
 import features.friendList.FriendListRepository
 import features.friendList.FriendListRoutes
 import features.friendList.FriendListService

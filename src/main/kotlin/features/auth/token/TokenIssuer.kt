@@ -1,6 +1,7 @@
-package features.auth
+package features.auth.token
 
 import features.IssuedRefreshToken
+import features.auth.TokenResponse
 import security.JwtService
 
 /**
