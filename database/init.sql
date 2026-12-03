@@ -7,6 +7,7 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 
 CREATE TYPE visibility_type AS ENUM ('friends', 'private', 'public');
 CREATE TYPE provider_type AS ENUM ('google', 'github', 'apple', 'us');
+CREATE TYPE media_kind AS ENUM ('avatar', 'banner', 'pin_photo', 'voyage_cover');
 
 CREATE TABLE users (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -16,8 +17,8 @@ CREATE TABLE users (
     name text,
     surname text,
     home_city text,
-    profile_picture_url text,
-    banner_picture_url text,
+    avatar_media_id uuid,
+    banner_media_id uuid,
     terms_accepted_at timestamptz NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -35,14 +36,33 @@ CREATE TABLE auth_provider (
     PRIMARY KEY (provider, provider_uid)
 );
 
--- Créée avant pin car pin la référence ; la FK vers images est ajoutée plus bas
+CREATE TABLE media (
+    id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+    owner_user_id BIGINT NOT NULL REFERENCES users(id),
+    kind media_kind NOT NULL,
+    storage_key text NOT NULL,
+    thumbnail_key text,
+    width integer NOT NULL CHECK (width > 0),
+    height integer NOT NULL CHECK (height > 0),
+    size_bytes integer NOT NULL CHECK (size_bytes > 0),
+    mime_type text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX media_owner_kind_idx ON media (owner_user_id, kind);
+
+ALTER TABLE users
+    ADD CONSTRAINT users_avatar_media_fk FOREIGN KEY (avatar_media_id) REFERENCES media(id) ON DELETE SET NULL,
+    ADD CONSTRAINT users_banner_media_fk FOREIGN KEY (banner_media_id) REFERENCES media(id) ON DELETE SET NULL;
+
+-- Créée avant pin car pin la référence
 CREATE TABLE trip (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(id),
     title text NOT NULL,
     start_date date,
     end_date date,
-    cover_image_id BIGINT
+    cover_media_id uuid REFERENCES media(id) ON DELETE SET NULL
 );
 
 CREATE TABLE pin (
@@ -65,24 +85,23 @@ CREATE TABLE pin (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE images (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    pin_id BIGINT NOT NULL REFERENCES pin(id),
-    picture_url text NOT NULL,
+CREATE TABLE pin_media (
+    pin_id BIGINT NOT NULL REFERENCES pin(id) ON DELETE CASCADE,
+    media_id uuid NOT NULL REFERENCES media(id) ON DELETE CASCADE,
     position smallint NOT NULL DEFAULT 0,
-    created_at timestamptz NOT NULL DEFAULT now()
+    PRIMARY KEY (pin_id, media_id)
 );
 
-ALTER TABLE trip
-    ADD CONSTRAINT trip_cover_image_fk FOREIGN KEY (cover_image_id) REFERENCES images(id);
+CREATE INDEX pin_media_pin_position_idx ON pin_media (pin_id, position);
 
 CREATE TABLE friendship (
-    user_id BIGINT NOT NULL REFERENCES users(id),
-    friend_id BIGINT NOT NULL REFERENCES users(id),
-    status varchar(8) NOT NULL CHECK (status IN ('accepted', 'rejected')),
-    created_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (user_id, friend_id),
-    CHECK (user_id <> friend_id)
+    sender_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    receiver_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status varchar(20) NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'accepted')),
+    friendship_start_at timestamptz,
+    PRIMARY KEY (sender_id, receiver_id),
+    CHECK (sender_id <> receiver_id)
 );
 
 CREATE TABLE pin_participant (
@@ -91,29 +110,17 @@ CREATE TABLE pin_participant (
     PRIMARY KEY (pin_id, user_id)
 );
 
--- Une session = un appareil connecté. L'access token porte son id (claim `sid`) :
--- révoquer la session (logout) coupe l'accès tout de suite, sans attendre l'expiration du JWT.
-CREATE TABLE session (
+-- Un refresh token = une session (un appareil). Seul le hash SHA-256 est stocké.
+-- Chaque refresh révoque l'ancien jeton (revoked_at) et en crée un nouveau.
+CREATE TABLE refresh_token (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash text NOT NULL UNIQUE,
     device_name text,
+    expires_at timestamptz NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     revoked_at timestamptz
 );
 
--- Pour « déconnecter tous mes appareils »
-CREATE INDEX session_user_id_idx ON session (user_id);
-
--- Seul le hash SHA-256 est stocké : une fuite de la base ne donne aucun jeton utilisable.
--- Chaque refresh consomme le jeton (used_at) et en crée un nouveau dans la même session.
--- Un jeton déjà consommé qui revient = vol probable : toute la session est révoquée.
-CREATE TABLE refresh_token (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    session_id BIGINT NOT NULL REFERENCES session(id) ON DELETE CASCADE,
-    token_hash text NOT NULL UNIQUE,
-    expires_at timestamptz NOT NULL,
-    used_at timestamptz,
-    created_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE INDEX refresh_token_session_id_idx ON refresh_token (session_id);
+-- Pour retrouver vite les sessions d'un utilisateur
+CREATE INDEX refresh_token_user_id_idx ON refresh_token (user_id);

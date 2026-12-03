@@ -2,14 +2,12 @@ package plugins
 
 import common.ProblemDetail
 import common.respondProblem
-import features.auth.SessionService
 import io.ktor.client.*
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
 import io.ktor.server.auth.jwt.*
 import io.ktor.server.response.*
-import io.ktor.util.AttributeKey
 import io.ktor.util.StatelessHmacNonceManager
 import security.JwtService
 import security.UserPrincipal
@@ -17,7 +15,7 @@ import security.UserPrincipal
 /** Nom du provider à mettre autour de toute route qui exige un utilisateur connecté. */
 const val AUTH_JWT = "auth-jwt"
 
-fun Application.configureSecurity(httpClient: HttpClient, jwtService: JwtService, sessionService: SessionService) {
+fun Application.configureSecurity(httpClient: HttpClient, jwtService: JwtService) {
     val config = environment.config
     val secret = config.property("jwt.secret").getString()
     val githubClientId = config.property("OAuth2.github.client-id").getString()
@@ -25,7 +23,7 @@ fun Application.configureSecurity(httpClient: HttpClient, jwtService: JwtService
     val githubRedirectUri = config.property("OAuth2.github.redirect-uri").getString()
 
     authentication {
-        accessToken(config.property("jwt.realm").getString(), jwtService, sessionService)
+        accessToken(config.property("jwt.realm").getString(), jwtService)
 
         oauth("github") {
             urlProvider = { githubRedirectUri }
@@ -47,35 +45,22 @@ fun Application.configureSecurity(httpClient: HttpClient, jwtService: JwtService
 }
 
 /**
- * Access token valide = signature + issuer + audience + expiration (JwtService.verifier)
- * ET session encore active en base : un logout ou un compte supprimé coupe l'accès immédiatement.
+ * Access token valide = signature + issuer + audience + expiration (JwtService.verifier) + claims `sub` et `sid`.
+ * `sid` = id de la session (le refresh token en cours) : il sert au logout.
  */
-fun AuthenticationConfig.accessToken(jwtRealm: String, jwtService: JwtService, sessionService: SessionService) {
+fun AuthenticationConfig.accessToken(jwtRealm: String, jwtService: JwtService) {
     jwt(AUTH_JWT) {
         realm = jwtRealm
         verifier(jwtService.verifier)
 
         validate { credential ->
-            val userId = credential.payload.subject?.toLongOrNull()
-            val sessionId = credential.payload.getClaim(JwtService.SESSION_CLAIM).asLong()
-                ?: return@validate null
-            if (userId == null) return@validate null
-
-            val active = try {
-                sessionService.isActive(sessionId, userId)
-            } catch (e: Exception) {
-                // Ktor transformerait l'erreur en 401 : l'app déconnecterait l'utilisateur pour une base en panne.
-                attributes.put(SessionCheckFailure, e)
-                return@validate null
-            }
-            if (active) UserPrincipal(userId, sessionId) else null
+            val userId = credential.payload.subject?.toLongOrNull() ?: return@validate null
+            val sessionId = credential.payload.getClaim(JwtService.SESSION_CLAIM).asLong() ?: return@validate null
+            UserPrincipal(userId, sessionId)
         }
 
-        // Absent, expiré, falsifié ou session révoquée : même réponse. Le client tente un refresh, sinon reconnexion.
+        // Absent, expiré ou falsifié : même réponse. Le client tente un refresh, sinon reconnexion.
         challenge { _, _ ->
-            // Base injoignable : StatusPages répond 503, pas 401.
-            call.attributes.getOrNull(SessionCheckFailure)?.let { throw it }
-
             call.response.header(HttpHeaders.WWWAuthenticate, "Bearer realm=\"$jwtRealm\", error=\"invalid_token\"")
             call.respondProblem(
                 ProblemDetail(
@@ -88,5 +73,3 @@ fun AuthenticationConfig.accessToken(jwtRealm: String, jwtService: JwtService, s
         }
     }
 }
-
-private val SessionCheckFailure = AttributeKey<Exception>("SessionCheckFailure")

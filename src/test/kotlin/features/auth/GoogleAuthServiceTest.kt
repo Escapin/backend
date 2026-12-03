@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import org.junit.Assume.assumeTrue
 import security.JwtService
+import security.TokenHasher
 import java.util.UUID
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -37,7 +38,7 @@ class GoogleAuthServiceTest {
     }
 
     private lateinit var userRepository: UserRepository
-    private lateinit var sessionService: SessionService
+    private lateinit var tokenIssuer: TokenIssuer
     private lateinit var service: GoogleAuthService
 
     @BeforeTest
@@ -47,8 +48,8 @@ class GoogleAuthServiceTest {
 
         val database = R2dbcDatabase.connect(url = url!!)
         userRepository = UserRepository(database)
-        sessionService = SessionService(SessionRepository(database), JwtService(SECRET, "test-issuer", "test-audience"))
-        service = GoogleAuthService(userRepository, verifier, sessionService)
+        tokenIssuer = TokenIssuer(RefreshTokenService(TokenHasher(), RefreshTokenRepository(database)), JwtService(SECRET, "test-issuer", "test-audience"))
+        service = GoogleAuthService(userRepository, verifier, tokenIssuer)
     }
 
     @Test
@@ -160,7 +161,7 @@ class GoogleAuthServiceTest {
     }
 
     @Test
-    fun `each google login opens its own active session`() = runBlocking {
+    fun `each google login opens its own session`() = runBlocking {
         val google = newGoogleUser()
         val first = service.login(GoogleAuthRequest(google.token, pseudo = uniquePseudo(), cguAccepted = true, deviceName = "Pixel 8"))
         val second = service.login(GoogleAuthRequest(google.token))
@@ -169,8 +170,6 @@ class GoogleAuthServiceTest {
         val firstSession = JWT.decode(first.accessToken).getClaim("sid").asLong()
         val secondSession = JWT.decode(second.accessToken).getClaim("sid").asLong()
         assertNotEquals(firstSession, secondSession)
-        assertTrue(sessionService.isActive(firstSession, first.user.id))
-        assertTrue(sessionService.isActive(secondSession, first.user.id))
         assertEquals(first.user.id.toString(), JWT.decode(first.accessToken).subject)
     }
 

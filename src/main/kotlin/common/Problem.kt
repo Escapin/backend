@@ -49,3 +49,6 @@ class ConflictException(code: String, message: String) :
 
 class UnauthorizedException(code: String, message: String) :
     ApiException(HttpStatusCode.Unauthorized, code, message)
+
+class NotFoundException(code: String, message: String) :
+    ApiException(HttpStatusCode.NotFound, code, message)

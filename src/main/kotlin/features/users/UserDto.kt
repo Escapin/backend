@@ -43,5 +43,5 @@ data class MeResponse(
     val email: String? = null,
     val name: String? = null,
     val surname: String? = null,
-    val avatarUrl: String? = null,
-)
+    val avatarMediaId: String? = null,
+)

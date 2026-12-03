@@ -13,7 +13,7 @@ import plugins.RateLimits
 fun Route.authRoutes(
     authService: AuthService,
     googleAuthService: GoogleAuthService,
-    sessionService: SessionService,
+    tokenIssuer: TokenIssuer,
     loginCodes: LoginCodeStore,
     appRedirectUri: String,
 ) {
@@ -49,7 +49,7 @@ fun Route.authRoutes(
                 val request = call.receive<GithubExchangeRequest>()
                 val userId = loginCodes.consume(request.code)
                     ?: throw UnauthorizedException("invalid_login_code", "The login code is invalid, expired or already used.")
-                val tokens = sessionService.open(userId, request.deviceName)
+                val tokens = tokenIssuer.open(userId, request.deviceName)
 
                 call.response.header(HttpHeaders.CacheControl, "no-store")
                 call.respond(tokens)

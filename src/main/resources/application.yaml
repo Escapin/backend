@@ -8,13 +8,21 @@ ktor:
     url: "$DB_URL:r2dbc:postgresql://localhost:5432/escapin"
     user: "$DB_USER:postgres"
     password: "$DB_PASSWORD"
+  storage:
+    endpoint: "$ENDPOINT_URL_S3"
+    endpointIam: "$ENDPOINT_URL_IAM"
+    region: "$REGION"
+    bucket: "escapin-media"
+    accessKeyId: "$ACCESS_KEY_ID"
+    secretAccessKey: "$SECRET_ACCESS_KEY"
+    presignTtlSeconds: 900
 
 jwt:
   secret: "$JWT_SECRET"
   issuer: "https://escapin.app/"
   audience: "escapin-app"
   realm: "Escapin API"
-  # Access token court : un token volé ne sert pas longtemps. Le refresh token (30 j) prend le relais.
+  # Access token court : un token volé ne sert pas longtemps. Le refresh token prend le relais.
   accessTokenMinutes: 15
 
 OAuth2:

@@ -1,15 +1,20 @@
 package features.auth
 
 import common.ApiException
+import common.UnauthorizedException
 import database.isUniqueViolation
 import database.tables.ProviderType
 import features.users.UserRepository
 import io.ktor.http.*
+import security.PasswordHasher
 import kotlin.random.Random
 
 class AuthService(
     private val userRepository: UserRepository,
+    private val passwordHasher: PasswordHasher,
     private val githubClient: GithubClient,
+    private val tokenIssuer: TokenIssuer,
+    private val refreshTokenService: RefreshTokenService,
 ) {
     /** Retourne l'id de l'utilisateur Escapin lié à ce compte GitHub (créé au besoin). */
     suspend fun loginWithGithub(githubAccessToken: String): Long {
@@ -40,7 +45,6 @@ class AuthService(
                     pseudo = pseudo,
                     email = email,
                     name = gh.name?.take(50),
-                    avatarUrl = gh.avatarUrl,
                 )
             } catch (e: Exception) {
                 if (!e.isUniqueViolation()) throw e
@@ -61,5 +65,25 @@ class AuthService(
 
     private companion object {
         val RESERVED = setOf("admin", "administrator", "root", "support", "system", "moderator", "escapin", "null", "undefined")
+    }
+
+    suspend fun login(request: LoginRequest): TokenResponse {
+        val userCred = userRepository.findCredentialsByEmail(request.email)
+
+        // Même erreur dans les deux cas : ne révèle pas si l'e-mail existe
+        if (userCred == null || userCred.passwordHash == null ||
+            !passwordHasher.verify(request.password, userCred.passwordHash)
+        ) {
+            throw UnauthorizedException("invalid_credentials", "Incorrect email or password.")
+        }
+
+        return tokenIssuer.open(userCred.id, request.deviceName)
+    }
+
+    suspend fun refresh(request: RefreshRequest): TokenResponse = tokenIssuer.refresh(request.refreshToken)
+
+    /** Idempotent : révoquer une session déjà révoquée ne fait rien. */
+    suspend fun logout(sessionId: Long) {
+        refreshTokenService.revokeSession(sessionId)
     }
 }

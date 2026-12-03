@@ -18,6 +18,7 @@ import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import plugins.configureSerialization
 import plugins.configureStatusPages
 import security.JwtService
+import security.TokenHasher
 import java.security.KeyPairGenerator
 import java.security.interfaces.RSAPrivateKey
 import java.security.interfaces.RSAPublicKey
@@ -31,7 +32,7 @@ class GoogleAuthRouteErrorsTest {
     // Port 1 : connexion refusée immédiatement, comme quand database_dev est éteint.
     private val database = R2dbcDatabase.connect(url = "r2dbc:postgresql://u:p@localhost:1/escapin")
     private val unreachableDatabase = UserRepository(database)
-    private val sessions = SessionService(SessionRepository(database), JwtService("x".repeat(32), "test", "test"))
+    private val sessions = TokenIssuer(RefreshTokenService(TokenHasher(), RefreshTokenRepository(database)), JwtService("x".repeat(32), "test", "test"))
 
     private val validIdentity = GoogleTokenVerifier { GoogleIdentity("109876543210", "jean@gmail.com", "Jean", null, null) }
 

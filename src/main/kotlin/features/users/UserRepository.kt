@@ -29,6 +29,12 @@ class UserRepository(private val database: R2dbcDatabase) {
         }.count() > 0
     }
 
+    suspend fun findCredentialsByEmail(email: String): UserCredentials?= suspendTransaction(database) {
+        Users.selectAll().where{
+            Users.email.lowerCase() eq email.lowercase()
+        }.singleOrNull()?.let{ row -> UserCredentials ( row[Users.id].value, row[Users.passwordHash])}
+    }
+
     suspend fun create(
         pseudo: String,
         email: String,
@@ -89,7 +95,6 @@ class UserRepository(private val database: R2dbcDatabase) {
         pseudo: String,
         email: String?,
         name: String?,
-        avatarUrl: String?,
         surname: String? = null,
     ): Long = suspendTransaction(database) {
         val inserted = Users.insert {
@@ -97,7 +102,6 @@ class UserRepository(private val database: R2dbcDatabase) {
             it[Users.email] = email
             it[Users.name] = name
             it[Users.surname] = surname
-            it[Users.profilePictureUrl] = avatarUrl
             it[Users.termsAcceptedAt] = OffsetDateTime.now(ZoneOffset.UTC)
         }
         val userId = inserted[Users.id]
@@ -122,8 +126,8 @@ class UserRepository(private val database: R2dbcDatabase) {
                     email = it[Users.email],
                     name = it[Users.name],
                     surname = it[Users.surname],
-                    avatarUrl = it[Users.profilePictureUrl],
+                    avatarMediaId = it[Users.avatarMediaId]?.value?.toString(),
                 )
             }
     }
-}
+}

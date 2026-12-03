@@ -10,30 +10,34 @@ import plugins.AUTH_JWT
 import plugins.RateLimits
 import security.currentUser
 
-fun Route.sessionRoutes(sessionService: SessionService) {
+fun Route.sessionRoutes(authService: AuthService) {
     route("/sessions") {
+        // Connexion par e-mail + mot de passe : crée une session (un appareil).
+        rateLimit(RateLimits.LOGIN) {
+            post {
+                val request = call.receive<LoginRequest>()
+                val tokens = authService.login(request)
+
+                call.response.header(HttpHeaders.CacheControl, "no-store")
+                call.respond(HttpStatusCode.Created, tokens)
+            }
+        }
+
         // Public : l'access token est justement expiré quand l'app appelle cette route.
         rateLimit(RateLimits.REFRESH) {
             post("/refresh") {
                 val request = call.receive<RefreshRequest>()
-                val tokens = sessionService.refresh(request.refreshToken)
+                val tokens = authService.refresh(request)
 
                 call.response.header(HttpHeaders.CacheControl, "no-store")
-                call.respond(tokens)
+                call.respond(HttpStatusCode.OK, tokens)
             }
         }
 
         authenticate(AUTH_JWT) {
-            // Logout de cet appareil : la session est révoquée, son access token et son refresh token ne passent plus.
+            // Logout de cet appareil : la session est révoquée.
             delete("/current") {
-                val user = call.currentUser()
-                sessionService.revoke(user.sessionId, user.userId)
-                call.respond(HttpStatusCode.NoContent)
-            }
-
-            // Logout de tous les appareils.
-            delete {
-                sessionService.revokeAll(call.currentUser().userId)
+                authService.logout(call.currentUser().sessionId)
                 call.respond(HttpStatusCode.NoContent)
             }
         }

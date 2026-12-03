@@ -18,7 +18,7 @@ import io.ktor.http.*
 class GoogleAuthService(
     private val userRepository: UserRepository,
     private val tokenVerifier: GoogleTokenVerifier,
-    private val sessionService: SessionService,
+    private val tokenIssuer: TokenIssuer,
 ) {
     suspend fun login(request: GoogleAuthRequest): AuthResponse {
         val identity = verify(request.idToken)
@@ -78,7 +78,6 @@ class GoogleAuthService(
                 email = identity.email,
                 name = name,
                 surname = surname,
-                avatarUrl = identity.pictureUrl,
             )
             UserResponse(id = id, pseudo = pseudo, name = name, surname = surname)
         } catch (e: Exception) {
@@ -92,7 +91,7 @@ class GoogleAuthService(
     private suspend fun isEmailUsed(email: String?) = email != null && userRepository.existsByEmail(email)
 
     private suspend fun authResponse(user: UserResponse, deviceName: String?) =
-        AuthResponse(sessionService.open(user.id, deviceName), user)
+        AuthResponse(tokenIssuer.open(user.id, deviceName), user)
 
     private fun cleanProfileName(value: String?): String? =
         value?.filterNot(Char::isISOControl)?.trim()?.take(NAME_MAX_LENGTH)?.ifEmpty { null }

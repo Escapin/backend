@@ -1,6 +1,4 @@
 import database.configureDatabase
-import features.auth.SessionRepository
-import features.auth.SessionService
 import io.ktor.server.application.*
 import io.ktor.server.netty.EngineMain
 import plugins.*
@@ -15,12 +13,11 @@ fun Application.module() {
     val database = configureDatabase()
     val httpClient = configureHttpClient()
     val jwtService = JwtService.from(environment.config)
-    val sessionService = SessionService(SessionRepository(database), jwtService)
 
     configureSerialization()
     configureStatusPages()
-    configureSecurity(httpClient, jwtService, sessionService)
+    configureSecurity(httpClient, jwtService)
     configureRateLimiting()
     configureHttp()
-    configureRouting(database, httpClient, sessionService)
+    configureRouting(database, httpClient, jwtService)
 }

@@ -20,3 +20,14 @@ enum class ProviderType(val db: String) {
         fun fromDb(value: String) = entries.first { it.db == value }
     }
 }
+
+enum class MediaKind(val db: String) {
+    AVATAR("avatar"),
+    BANNER("banner"),
+    PIN_PHOTO("pin_photo"),
+    VOYAGE_COVER("voyage_cover");
+
+    companion object {
+        fun fromDb(value: String) = entries.first { it.db == value }
+    }
+}
