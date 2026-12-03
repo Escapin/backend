@@ -8,6 +8,7 @@ import features.auth.google.GoogleService
 import features.auth.google.GoogleIdentity
 import features.auth.google.GoogleTokenVerifier
 import features.auth.google.JwksGoogleTokenVerifier
+import features.auth.google.googleRoutes
 import features.auth.token.RefreshTokenRepository
 import features.auth.token.RefreshTokenService
 import features.auth.token.TokenIssuer
@@ -78,7 +79,7 @@ class GoogleAuthRouteErrorsTest {
             configureSerialization()
             configureStatusPages()
             routing {
-                googleAuthRoute(GoogleService(unreachableDatabase, verifier, sessions))
+                googleRoutes(GoogleService(unreachableDatabase, verifier, sessions))
             }
         }
 
