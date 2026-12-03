@@ -1,27 +1,20 @@
-package features.auth
+package features.auth.github
 
 import common.ApiException
-import common.UnauthorizedException
 import database.isUniqueViolation
 import database.tables.ProviderType
-import features.auth.github.GithubClient
-import features.auth.github.GithubUnavailableException
-import features.auth.github.GithubUser
-import features.auth.token.RefreshTokenService
-import features.auth.token.TokenIssuer
 import features.users.UserRepository
-import io.ktor.http.*
-import security.PasswordHasher
+import io.ktor.http.HttpStatusCode
 import kotlin.random.Random
 
-class AuthService(
-    private val userRepository: UserRepository,
-    private val passwordHasher: PasswordHasher,
+class GithubService(
     private val githubClient: GithubClient,
-    private val tokenIssuer: TokenIssuer,
-    private val refreshTokenService: RefreshTokenService,
+    private val userRepository: UserRepository
 ) {
-    /** Retourne l'id de l'utilisateur Escapin lié à ce compte GitHub (créé au besoin). */
+    private companion object {
+        val RESERVED = setOf("admin", "administrator", "root", "support", "system", "moderator", "escapin", "null", "undefined")
+    }
+
     suspend fun loginWithGithub(githubAccessToken: String): Long {
         val gh = try {
             githubClient.fetchUser(githubAccessToken)
@@ -51,6 +44,7 @@ class AuthService(
                     email = email,
                     name = gh.name?.take(50),
                 )
+
             } catch (e: Exception) {
                 if (!e.isUniqueViolation()) throw e
                 userRepository.findIdByProvider(ProviderType.GITHUB, uid)?.let { return it }
@@ -66,29 +60,7 @@ class AuthService(
         return p
     }
 
-    private fun suffixed(base: String) = base.take(25) + "_" + Random.nextInt(1000, 9999)
-
-    private companion object {
-        val RESERVED = setOf("admin", "administrator", "root", "support", "system", "moderator", "escapin", "null", "undefined")
-    }
-
-    suspend fun login(request: LoginRequest): TokenResponse {
-        val userCred = userRepository.findCredentialsByEmail(request.email)
-
-        // Même erreur dans les deux cas : ne révèle pas si l'e-mail existe
-        if (userCred == null || userCred.passwordHash == null ||
-            !passwordHasher.verify(request.password, userCred.passwordHash)
-        ) {
-            throw UnauthorizedException("invalid_credentials", "Incorrect email or password.")
-        }
-
-        return tokenIssuer.open(userCred.id, request.deviceName)
-    }
-
-    suspend fun refresh(request: RefreshRequest): TokenResponse = tokenIssuer.refresh(request.refreshToken)
-
-    /** Idempotent : révoquer une session déjà révoquée ne fait rien. */
-    suspend fun logout(sessionId: Long) {
-        refreshTokenService.revokeSession(sessionId)
+    private fun suffixed(base: String): String {
+        return base.take(25) + "_" + Random.nextInt(1000, 9999)
     }
 }

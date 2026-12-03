@@ -1,6 +1,6 @@
 package features.auth
 
-import features.auth.session.LoginCodeStore
+import features.auth.github.LoginCodeStore
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant

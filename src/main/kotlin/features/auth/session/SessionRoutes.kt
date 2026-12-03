@@ -1,6 +1,5 @@
 package features.auth.session
 
-import features.auth.AuthService
 import features.auth.LoginRequest
 import features.auth.RefreshRequest
 import io.ktor.http.*
@@ -13,13 +12,13 @@ import plugins.AUTH_JWT
 import plugins.RateLimits
 import security.currentUser
 
-fun Route.sessionRoutes(authService: AuthService) {
+fun Route.sessionRoutes(sessionService: SessionService) {
     route("/sessions") {
         // Connexion par e-mail + mot de passe : crée une session (un appareil).
         rateLimit(RateLimits.LOGIN) {
             post {
                 val request = call.receive<LoginRequest>()
-                val tokens = authService.login(request)
+                val tokens = sessionService.login(request)
 
                 call.response.header(HttpHeaders.CacheControl, "no-store")
                 call.respond(HttpStatusCode.Created, tokens)
@@ -30,7 +29,7 @@ fun Route.sessionRoutes(authService: AuthService) {
         rateLimit(RateLimits.REFRESH) {
             post("/refresh") {
                 val request = call.receive<RefreshRequest>()
-                val tokens = authService.refresh(request)
+                val tokens = sessionService.refresh(request)
 
                 call.response.header(HttpHeaders.CacheControl, "no-store")
                 call.respond(HttpStatusCode.OK, tokens)
@@ -40,7 +39,7 @@ fun Route.sessionRoutes(authService: AuthService) {
         authenticate(AUTH_JWT) {
             // Logout de cet appareil : la session est révoquée.
             delete("/current") {
-                authService.logout(call.currentUser().sessionId)
+                sessionService.logout(call.currentUser().sessionId)
                 call.respond(HttpStatusCode.NoContent)
             }
         }

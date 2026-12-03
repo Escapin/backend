@@ -4,7 +4,7 @@ import com.auth0.jwt.JWT
 import common.ApiException
 import common.ValidationException
 import database.tables.ProviderType
-import features.auth.google.GoogleAuthService
+import features.auth.google.GoogleService
 import features.auth.google.GoogleIdentity
 import features.auth.google.GoogleTokenVerifier
 import features.auth.google.GoogleUnavailableException
@@ -32,7 +32,7 @@ import kotlin.test.assertNull
  * Ignorés si TEST_DB_URL n'est pas défini, ex. : r2dbc:postgresql://postgres:test@localhost:5433/escapin
  * Chaque test utilise des données uniques : rien n'est supprimé.
  */
-class GoogleAuthServiceTest {
+class GoogleServiceTest {
 
     private val identities = mutableMapOf<String, GoogleIdentity>()
     private var googleDown = false
@@ -45,7 +45,7 @@ class GoogleAuthServiceTest {
 
     private lateinit var userRepository: UserRepository
     private lateinit var tokenIssuer: TokenIssuer
-    private lateinit var service: GoogleAuthService
+    private lateinit var service: GoogleService
 
     @BeforeTest
     fun setUp() {
@@ -58,7 +58,7 @@ class GoogleAuthServiceTest {
             RefreshTokenService(TokenHasher(), RefreshTokenRepository(database)),
             JwtService(SECRET, "test-issuer", "test-audience")
         )
-        service = GoogleAuthService(userRepository, verifier, tokenIssuer)
+        service = GoogleService(userRepository, verifier, tokenIssuer)
     }
 
     @Test

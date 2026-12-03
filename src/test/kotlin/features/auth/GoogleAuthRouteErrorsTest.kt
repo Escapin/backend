@@ -4,7 +4,7 @@ import com.auth0.jwk.JwkProvider
 import com.auth0.jwk.NetworkException
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
-import features.auth.google.GoogleAuthService
+import features.auth.google.GoogleService
 import features.auth.google.GoogleIdentity
 import features.auth.google.GoogleTokenVerifier
 import features.auth.google.JwksGoogleTokenVerifier
@@ -78,7 +78,7 @@ class GoogleAuthRouteErrorsTest {
             configureSerialization()
             configureStatusPages()
             routing {
-                googleAuthRoute(GoogleAuthService(unreachableDatabase, verifier, sessions))
+                googleAuthRoute(GoogleService(unreachableDatabase, verifier, sessions))
             }
         }
 
