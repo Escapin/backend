@@ -4,6 +4,8 @@ import io.lettuce.core.RedisClient
 import io.lettuce.core.SetArgs
 import io.lettuce.core.api.coroutines
 import io.lettuce.core.ExperimentalLettuceCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.time.Instant
@@ -13,6 +15,7 @@ import kotlin.coroutines.cancellation.CancellationException
 interface SessionRevocationStore {
     suspend fun revoke(sessionId: Long, ttl: Duration)
     suspend fun isRevoked(sessionId: Long): Boolean
+    suspend fun isHealthy(): Boolean
 }
 
 @OptIn(ExperimentalLettuceCoroutinesApi::class)
@@ -39,6 +42,20 @@ class RedisSessionRevocationStore(redisUrl: String) : SessionRevocationStore, Au
         }
     }
 
+    override suspend fun isHealthy(): Boolean {
+        try {
+            return commands.ping() == "PONG"
+
+        } catch (e: CancellationException) {
+            throw e
+
+        } catch (_: Exception) {
+            log.warn("Redis unavailable, health check failed")
+            return false
+        }
+    }
+
+
     override fun close() {
         connection.close()
         client.shutdown()
@@ -64,4 +81,6 @@ class InMemorySessionRevocationStore : SessionRevocationStore {
         }
         return true
     }
+
+    override suspend fun isHealthy() = true
 }
