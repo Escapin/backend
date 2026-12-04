@@ -16,8 +16,10 @@ import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import org.junit.Assume.assumeTrue
+import security.InMemorySessionRevocationStore
 import security.JwtService
 import security.TokenHasher
+import java.time.Duration
 import java.util.UUID
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -55,7 +57,7 @@ class GoogleServiceTest {
         val database = R2dbcDatabase.connect(url = url!!)
         userRepository = UserRepository(database)
         tokenIssuer = TokenIssuer(
-            RefreshTokenService(TokenHasher(), RefreshTokenRepository(database)),
+            RefreshTokenService(TokenHasher(), RefreshTokenRepository(database), InMemorySessionRevocationStore(), Duration.ofMinutes(15)),
             JwtService(SECRET, "test-issuer", "test-audience")
         )
         service = GoogleService(userRepository, verifier, tokenIssuer)

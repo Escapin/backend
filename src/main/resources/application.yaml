@@ -8,6 +8,8 @@ ktor:
     url: "$DB_URL:r2dbc:postgresql://localhost:5432/escapin"
     user: "$DB_USER:postgres"
     password: "$DB_PASSWORD"
+  redis:
+    url: "$REDIS_URL:redis://localhost:6379"
   storage:
     endpoint: "$ENDPOINT_URL_S3"
     endpointIam: "$ENDPOINT_URL_IAM"

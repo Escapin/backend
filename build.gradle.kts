@@ -42,6 +42,8 @@ dependencies {
     implementation(libs.argon2)
     implementation(libs.aws.sdk.s3)
     implementation(libs.thumbnailator)
+    implementation(libs.lettuce)
+    implementation(libs.kotlinx.coroutines)
 
     testImplementation(kotlin("test"))
     testImplementation(ktorLibs.server.testHost)

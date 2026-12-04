@@ -3,6 +3,7 @@ package features.auth.token
 
 import common.UnauthorizedException
 import features.IssuedRefreshToken
+import security.SessionRevocationStore
 import security.TokenHasher
 import java.time.Duration
 import java.time.OffsetDateTime
@@ -11,9 +12,10 @@ import java.time.ZoneOffset
 class RefreshTokenService(
     private val tokenHasher: TokenHasher,
     private val repository: RefreshTokenRepository,
+    private val revocationStore: SessionRevocationStore,
+    private val accessTokenLifetime: Duration,
     private val tokenLifetime: Duration = Duration.ofDays(15),
 ) {
-
     suspend fun create(userId: Long, deviceName: String?): IssuedRefreshToken {
         val now = OffsetDateTime.now(ZoneOffset.UTC)
         val rawToken = tokenHasher.generate()
@@ -44,20 +46,18 @@ class RefreshTokenService(
         return create(record.userId, record.deviceName)
     }
 
-    suspend fun revoke(rawToken: String){
-        val tokenHash = tokenHasher.hash(rawToken)
-
-        val record = repository.findByHash(tokenHash)
-
-        if(record != null){
+    suspend fun revoke(rawToken: String) {
+        val record = repository.findByHash(tokenHasher.hash(rawToken))
+        if (record != null) {
             repository.revoke(record.id)
+            revocationStore.revoke(record.id, accessTokenLifetime)
         }
     }
 
     suspend fun revokeSession(sessionId: Long) {
         repository.revoke(sessionId)
+        revocationStore.revoke(sessionId, accessTokenLifetime)
     }
-
 }
 
 

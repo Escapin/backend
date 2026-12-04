@@ -12,12 +12,13 @@ fun Application.module() {
     configureMonitoring()
     val database = configureDatabase()
     val httpClient = configureHttpClient()
+    val revocationStore = configureSessionRevocation()
     val jwtService = JwtService.from(environment.config)
 
     configureSerialization()
     configureStatusPages()
-    configureSecurity(httpClient, jwtService)
+    configureSecurity(httpClient, jwtService, revocationStore)
     configureRateLimiting()
     configureHttp()
-    configureRouting(database, httpClient, jwtService)
+    configureRouting(database, httpClient, jwtService, revocationStore)
 }

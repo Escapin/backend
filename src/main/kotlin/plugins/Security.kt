@@ -10,12 +10,13 @@ import io.ktor.server.auth.jwt.*
 import io.ktor.server.response.*
 import io.ktor.util.StatelessHmacNonceManager
 import security.JwtService
+import security.SessionRevocationStore
 import security.UserPrincipal
 
 const val AUTH_JWT = "auth-jwt"
 const val AUTH_GITHUB = "github"
 
-fun Application.configureSecurity(httpClient: HttpClient, jwtService: JwtService) {
+fun Application.configureSecurity(httpClient: HttpClient, jwtService: JwtService, revocationStore: SessionRevocationStore) {
     val config = environment.config
     val secret = config.property("jwt.secret").getString()
     val githubClientId = config.property("OAuth2.github.client-id").getString()
@@ -30,6 +31,7 @@ fun Application.configureSecurity(httpClient: HttpClient, jwtService: JwtService
             validate { credential ->
                 val userId = credential.payload.subject?.toLongOrNull() ?: return@validate null
                 val sessionId = credential.payload.getClaim(JwtService.SESSION_CLAIM).asLong() ?: return@validate null
+                if (revocationStore.isRevoked(sessionId)) return@validate null
                 UserPrincipal(userId, sessionId)
             }
 
