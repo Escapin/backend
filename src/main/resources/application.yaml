@@ -19,6 +19,9 @@ ktor:
     secretAccessKey: "$SECRET_ACCESS_KEY"
     presignTtlSeconds: 900
 
+app:
+  swagger-enabled: "$SWAGGER_ENABLED:false"
+
 jwt:
   secret: "$JWT_SECRET"
   issuer: "https://escapin.app/"
