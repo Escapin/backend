@@ -1,5 +1,6 @@
-package features.media
+package jobs
 
+import features.media.MediaService
 import io.ktor.server.application.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
