@@ -44,6 +44,7 @@ dependencies {
     implementation(libs.thumbnailator)
     implementation(libs.lettuce)
     implementation(libs.kotlinx.coroutines)
+    implementation(libs.ktor.server.call.id)
 
     testImplementation(kotlin("test"))
     testImplementation(ktorLibs.server.testHost)
