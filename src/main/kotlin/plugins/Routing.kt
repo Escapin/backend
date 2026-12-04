@@ -1,5 +1,6 @@
 package plugins
 
+import database.tables.Users
 import features.auth.session.SessionService
 import features.auth.github.GithubClient
 import features.auth.google.GoogleService
@@ -21,11 +22,18 @@ import features.users.UserRepository
 import features.users.UserService
 import features.users.userRoutes
 import io.ktor.client.*
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import jobs.startRefreshTokenCleanup
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.toList
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
+import org.jetbrains.exposed.v1.r2dbc.selectAll
+import org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
 import security.CompromisedPasswordChecker
 import security.JwtService
 import security.PasswordHasher
@@ -80,9 +88,27 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
     val appRedirectUri = environment.config.property("OAuth2.github.app-redirect").getString()
 
     routing {
-        get("/") {
-            call.respondText("Escapin API")
+        get("/") { call.respondText("Escapin API") }
+        get("/health") { call.respondText("OK") }
+        get("/ready") {
+            val dbOk = try {
+                suspendTransaction(database) {
+                    Users.selectAll().limit(1).toList()
+                }
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                log.warn("Database unavailable, readiness check failed")
+                false
+            }
+
+            val redisOk = revocationStore.isHealthy()
+
+            val status = if (dbOk && redisOk) HttpStatusCode.OK else HttpStatusCode.ServiceUnavailable
+            call.respond(status)
         }
+
         route("/api/v1") {
             authRoutes(googleService, githubService, tokenIssuer, appRedirectUri, sessionService)
             userRoutes(userService)
