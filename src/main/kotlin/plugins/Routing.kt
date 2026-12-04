@@ -16,7 +16,7 @@ import features.media.ImageProcessor
 import features.media.MediaRepository
 import features.media.MediaService
 import features.media.mediaRoutes
-import features.media.startMediaCleanup
+import jobs.startMediaCleanup
 import features.users.UserRepository
 import features.users.UserService
 import features.users.userRoutes
@@ -24,6 +24,7 @@ import io.ktor.client.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import jobs.startRefreshTokenCleanup
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import security.CompromisedPasswordChecker
 import security.JwtService
@@ -33,11 +34,12 @@ import security.TokenHasher
 
 fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient, jwtService: JwtService, revocationStore: SessionRevocationStore) {
     val userRepository = UserRepository(database)
+    val refreshTokenRepository = RefreshTokenRepository(database)
     val passwordHasher = PasswordHasher()
 
     val refreshTokenService = RefreshTokenService(
         tokenHasher = TokenHasher(),
-        repository = RefreshTokenRepository(database),
+        repository = refreshTokenRepository,
         revocationStore = revocationStore,
         accessTokenLifetime = jwtService.accessTokenLifetime,
     )
@@ -70,7 +72,10 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
         storage = configureMediaStorage(),
         processor = ImageProcessor(),
     )
+
+    // Start background jobs
     startMediaCleanup(mediaService)
+    startRefreshTokenCleanup(refreshTokenRepository)
 
     val appRedirectUri = environment.config.property("OAuth2.github.app-redirect").getString()
 

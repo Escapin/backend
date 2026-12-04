@@ -6,8 +6,11 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.or
 
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
+import org.jetbrains.exposed.v1.r2dbc.deleteWhere
 import org.jetbrains.exposed.v1.r2dbc.insert
 import org.jetbrains.exposed.v1.r2dbc.selectAll
 import org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
@@ -51,20 +54,15 @@ class RefreshTokenRepository(private val database : R2dbcDatabase) {
         revokedAt = this[RefreshTokens.revokedAt],
     )
 
-    suspend fun revoke(id : Long ): Boolean =
-
-        suspendTransaction(database) {
-
-            RefreshTokens.update({ (RefreshTokens.id eq id) and (RefreshTokens.revokedAt.isNull())}) {
-                    it[RefreshTokens.revokedAt] = OffsetDateTime.now(ZoneOffset.UTC)
-
-            } > 0
-        }
-
+    suspend fun revoke(id : Long ): Boolean = suspendTransaction(database) {
+        RefreshTokens.update({ (RefreshTokens.id eq id) and (RefreshTokens.revokedAt.isNull())}) {
+            it[RefreshTokens.revokedAt] = OffsetDateTime.now(ZoneOffset.UTC)
+        } > 0
     }
 
-
-
-
-
-
+    suspend fun deleteDeadBefore(cutoff: OffsetDateTime): Int = suspendTransaction(database) {
+        RefreshTokens.deleteWhere {
+            (RefreshTokens.expiresAt less cutoff) or (RefreshTokens.revokedAt less cutoff)
+        }
+    }
+}
