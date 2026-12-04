@@ -19,9 +19,9 @@ const val AUTH_GITHUB = "github"
 fun Application.configureSecurity(httpClient: HttpClient, jwtService: JwtService, revocationStore: SessionRevocationStore) {
     val config = environment.config
     val secret = config.property("jwt.secret").getString()
-    val githubClientId = config.property("OAuth2.github.client-id").getString()
-    val githubClientSecret = config.property("OAuth2.github.client-secret").getString()
-    val githubRedirectUri = config.property("OAuth2.github.redirect-uri").getString()
+    val githubClientId = config.property("oauth2.github.client-id").getString()
+    val githubClientSecret = config.property("oauth2.github.client-secret").getString()
+    val githubRedirectUri = config.property("oauth2.github.redirect-uri").getString()
 
     authentication {
         jwt(AUTH_JWT) {

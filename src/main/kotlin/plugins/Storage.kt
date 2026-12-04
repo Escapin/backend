@@ -9,11 +9,11 @@ fun Application.configureMediaStorage(): MediaStorage {
     val config = environment.config
 
     val storageConfig = StorageConfig(
-        endpoint = config.propertyOrNull("ktor.storage.endpoint")?.getString() ?: "https://t3.storage.dev",
-        region = config.propertyOrNull("ktor.storage.region")?.getString() ?: "auto",
-        bucket = config.property("ktor.storage.bucket").getString(),
-        accessKeyId = config.property("ktor.storage.accessKeyId").getString(),
-        secretAccessKey = config.property("ktor.storage.secretAccessKey").getString(),
+        endpoint = config.propertyOrNull("storage.endpoint")?.getString() ?: "https://t3.storage.dev",
+        region = config.propertyOrNull("storage.region")?.getString() ?: "auto",
+        bucket = config.property("storage.bucket").getString(),
+        accessKeyId = config.property("storage.access-key-id").getString(),
+        secretAccessKey = config.property("storage.secret-access-key").getString(),
     )
 
     val storage = TigrisMediaStorage.create(storageConfig)
