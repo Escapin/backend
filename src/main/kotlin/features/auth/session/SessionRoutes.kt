@@ -34,6 +34,12 @@ fun Route.sessionRoutes(sessionService: SessionService) {
                 call.response.header(HttpHeaders.CacheControl, "no-store")
                 call.respond(HttpStatusCode.OK, tokens)
             }
+
+            post("/logout") {
+                val request = call.receive<RefreshRequest>()
+                sessionService.logoutWithRefreshToken(request)
+                call.respond(HttpStatusCode.NoContent)
+            }
         }
 
         authenticate(AUTH_JWT) {

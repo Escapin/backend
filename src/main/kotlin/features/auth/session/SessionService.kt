@@ -36,4 +36,8 @@ class SessionService(
     suspend fun logout(sessionId: Long) {
         refreshTokenService.revokeSession(sessionId)
     }
+
+    suspend fun logoutWithRefreshToken(request: RefreshRequest) {
+        refreshTokenService.revoke(request.refreshToken)
+    }
 }

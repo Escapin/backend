@@ -28,15 +28,18 @@ import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import security.CompromisedPasswordChecker
 import security.JwtService
 import security.PasswordHasher
+import security.SessionRevocationStore
 import security.TokenHasher
 
-fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient, jwtService: JwtService) {
+fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient, jwtService: JwtService, revocationStore: SessionRevocationStore) {
     val userRepository = UserRepository(database)
     val passwordHasher = PasswordHasher()
 
     val refreshTokenService = RefreshTokenService(
         tokenHasher = TokenHasher(),
         repository = RefreshTokenRepository(database),
+        revocationStore = revocationStore,
+        accessTokenLifetime = jwtService.accessTokenLifetime,
     )
     val tokenIssuer = TokenIssuer(refreshTokenService, jwtService)
 

@@ -25,11 +25,13 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import plugins.configureSerialization
 import plugins.configureStatusPages
+import security.InMemorySessionRevocationStore
 import security.JwtService
 import security.TokenHasher
 import java.security.KeyPairGenerator
 import java.security.interfaces.RSAPrivateKey
 import java.security.interfaces.RSAPublicKey
+import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,7 +43,7 @@ class GoogleAuthRouteErrorsTest {
     private val database = R2dbcDatabase.connect(url = "r2dbc:postgresql://u:p@localhost:1/escapin")
     private val unreachableDatabase = UserRepository(database)
     private val sessions = TokenIssuer(
-        RefreshTokenService(TokenHasher(), RefreshTokenRepository(database)),
+        RefreshTokenService(TokenHasher(), RefreshTokenRepository(database), InMemorySessionRevocationStore(), Duration.ofMinutes(15)),
         JwtService("x".repeat(32), "test", "test")
     )
 
