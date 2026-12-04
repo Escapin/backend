@@ -54,7 +54,7 @@ class JwtService(
             issuer = config.property("jwt.issuer").getString(),
             audience = config.property("jwt.audience").getString(),
             accessTokenLifetime = Duration.ofMinutes(
-                config.propertyOrNull("jwt.accessTokenMinutes")?.getString()?.toLong() ?: 15
+                config.propertyOrNull("jwt.access-token-minutes")?.getString()?.toLong() ?: 15
             ),
         )
     }

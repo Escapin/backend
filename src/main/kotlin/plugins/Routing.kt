@@ -61,7 +61,7 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
     )
     val googleService = GoogleService(
         userRepository = userRepository,
-        tokenVerifier = JwksGoogleTokenVerifier(environment.config.property("OAuth2.google.web-client-id").getString()),
+        tokenVerifier = JwksGoogleTokenVerifier(environment.config.property("oauth2.google.web-client-id").getString()),
         tokenIssuer = tokenIssuer,
     )
     val githubService = GithubService(
@@ -85,7 +85,7 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
     startMediaCleanup(mediaService)
     startRefreshTokenCleanup(refreshTokenRepository)
 
-    val appRedirectUri = environment.config.property("OAuth2.github.app-redirect").getString()
+    val appRedirectUri = environment.config.property("oauth2.github.app-redirect").getString()
 
     routing {
         get("/") { call.respondText("Escapin API") }

@@ -7,9 +7,9 @@ import java.nio.charset.StandardCharsets
 
 fun Application.configureDatabase(): R2dbcDatabase {
     val config = environment.config
-    val url = config.property("ktor.database.url").getString()
-    val user = config.property("ktor.database.user").getString()
-    val password = config.property("ktor.database.password").getString()
+    val url = config.property("database.url").getString()
+    val user = config.property("database.user").getString()
+    val password = config.property("database.password").getString()
 
     fun enc(value: String) = URLEncoder.encode(value, StandardCharsets.UTF_8)
     val urlWithCredentials = url.replaceFirst("://", "://${enc(user)}:${enc(password)}@")
