@@ -14,6 +14,7 @@ object RateLimits {
     val FRIEND_REQUEST_SEND = RateLimitName("friend-request-send")
     val FRIEND_SEARCH = RateLimitName("friend-search")
     val FRIEND_ACTIONS = RateLimitName("friend-actions")
+    val GEOCODE = RateLimitName("geocode")
 }
 
 fun Application.configureRateLimiting() {
@@ -56,6 +57,11 @@ fun Application.configureRateLimiting() {
 
         register(RateLimits.FRIEND_ACTIONS) {
             rateLimiter(limit = 60, refillPeriod = 1.minutes)
+        }
+
+        // Nominatim est limité à 1 req/s pour tout le serveur : un seul client ne doit pas monopoliser la file.
+        register(RateLimits.GEOCODE) {
+            rateLimiter(limit = 30, refillPeriod = 1.minutes)
         }
     }
 }

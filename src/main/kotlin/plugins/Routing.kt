@@ -13,6 +13,12 @@ import features.auth.github.GithubService
 import features.friendList.FriendListRepository
 import features.friendList.FriendListRoutes
 import features.friendList.FriendListService
+import features.geocoding.GeocodeCacheRepository
+import features.geocoding.GeocodeService
+import features.geocoding.NominatimClient
+import features.geocoding.NominatimConfig
+import features.geocoding.NominatimThrottle
+import features.geocoding.geocodeRoutes
 import features.media.ImageProcessor
 import features.media.MediaRepository
 import features.media.MediaService
@@ -81,6 +87,14 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
         processor = ImageProcessor(),
     )
 
+    // Une seule instance de GeocodeService : son throttle Nominatim est global à tout le serveur.
+    val nominatimConfig = NominatimConfig.from(environment.config)
+    val geocodeService = GeocodeService(
+        nominatim = NominatimClient(httpClient, nominatimConfig),
+        cache = GeocodeCacheRepository(database),
+        throttle = NominatimThrottle(maxQueue = nominatimConfig.maxQueue, maxWait = nominatimConfig.maxWait),
+    )
+
     // Start background jobs
     startMediaCleanup(mediaService)
     startRefreshTokenCleanup(refreshTokenRepository)
@@ -114,6 +128,7 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
             userRoutes(userService)
             FriendListRoutes(friendListService)
             mediaRoutes(mediaService)
+            geocodeRoutes(geocodeService)
         }
     }
 }
